@@ -31,37 +31,77 @@
       avgBeltPeak: 0.45,
       avgCombo: 0,
       skillScore: 50,
+      recentHistory: [], // last 8 stages' behavioral fingerprint (100% invisible!)
       enabled: true
     };
+  }
+
+  /** Predicts player's current habit archetype from past levels (strictly internal & invisible). */
+  function predictPlayerPattern(rawProfile) {
+    const p = Object.assign(defaultPlayerProfile(), rawProfile || {});
+    const hist = Array.isArray(p.recentHistory) ? p.recentHistory : [];
+    const n = hist.length;
+    if (n === 0) {
+      return { style: 'Steady', avgBoosters: 0, powerHeavy: false, fastRusher: false, rising: false, struggling: false };
+    }
+    const avgBoosters = hist.reduce((s, h) => s + (Number(h.boosters) || 0), 0) / n;
+    const avgTap = hist.reduce((s, h) => s + (Number(h.avgTapSec) || 1.8), 0) / n;
+    const avgPeak = hist.reduce((s, h) => s + (Number(h.peakBelt) || 0.5), 0) / n;
+    const recentSlice = hist.slice(-3);
+    const recentWinRate = recentSlice.filter((h) => h.won).length / recentSlice.length;
+    const earlierSlice = hist.slice(0, Math.max(0, n - 3));
+    const earlierWinRate = earlierSlice.length ? earlierSlice.filter((h) => h.won).length / earlierSlice.length : recentWinRate;
+
+    const powerHeavy = avgBoosters >= 1.2;
+    const fastRusher = avgTap <= 1.45 && avgPeak <= 0.72;
+    const rising = recentWinRate >= 0.67 && recentWinRate >= earlierWinRate + 0.15;
+    const struggling = recentWinRate <= 0.34 && avgPeak >= 0.80;
+
+    let style = 'Steady';
+    if (struggling) style = 'Struggling';
+    else if (powerHeavy && recentWinRate >= 0.67) style = 'Power-Heavy';
+    else if (fastRusher || rising) style = 'Fast-Rising';
+
+    return { style, avgBoosters: Number(avgBoosters.toFixed(2)), powerHeavy, fastRusher, rising, struggling };
   }
 
   function computeAdaptiveProfile(rawProfile) {
     const p = Object.assign(defaultPlayerProfile(), rawProfile || {});
     if (!p.enabled) {
-      return { offset: 0, tier: 'Default', speedMult: 1.0, shuffleDelta: 0, score: Math.round(p.skillScore), winRate: p.played ? Math.round((p.wins / p.played) * 100) : 0 };
+      return { offset: 0, tier: 'Default', pattern: 'Steady', speedMult: 1.0, shuffleDelta: 0, powerExtraIce: 0, score: 50, winRate: 0 };
     }
     const rawScore = Number(p.skillScore);
     const safeScore = Number.isFinite(rawScore) ? Math.max(10, Math.min(98, rawScore)) : 50;
     const winRate = p.played > 0 ? p.wins / p.played : 0.65;
-    let offset = (safeScore - 50) / 150; // [-0.33 .. +0.33]
-    if (p.winStreak >= 3) offset += Math.min(0.12, (p.winStreak - 2) * 0.04);
-    if (p.lossStreak >= 2) offset -= Math.min(0.18, (p.lossStreak - 1) * 0.07);
-    offset = Math.max(-0.25, Math.min(0.35, offset));
+    const pat = predictPlayerPattern(p);
+
+    let offset = (safeScore - 50) / 145; // [-0.28 .. +0.33]
+    if (p.winStreak >= 3) offset += Math.min(0.14, (p.winStreak - 2) * 0.045);
+    if (p.lossStreak >= 2) offset -= Math.min(0.20, (p.lossStreak - 1) * 0.075);
+    // Silent pattern adjustments from past stages!
+    if (pat.powerHeavy && !pat.struggling) offset += Math.min(0.16, pat.avgBoosters * 0.05);
+    if (pat.fastRusher) offset += 0.06;
+    if (pat.rising) offset += 0.05;
+    if (pat.struggling) offset -= 0.08;
+    offset = Math.max(-0.25, Math.min(0.42, offset));
 
     let tier = 'Balanced';
     if (offset >= 0.22) tier = 'Master';
     else if (offset >= 0.10) tier = 'Sharp';
     else if (offset <= -0.10) tier = 'Assist';
 
-    const speedMult = Number((1 + offset * 0.42).toFixed(3)); // ~0.89x .. 1.15x
+    const speedMult = Number((1 + offset * 0.40).toFixed(3)); // ~0.90x .. 1.17x
     const shuffleDelta = offset >= 0.20 ? 2 : offset >= 0.08 ? 1 : offset <= -0.12 ? -1 : 0;
+    const powerExtraIce = pat.powerHeavy && !pat.struggling ? Math.min(2, Math.floor(pat.avgBoosters)) : 0;
 
     return {
       offset: Number(offset.toFixed(2)),
       tier,
+      pattern: pat.style,
       speedMult,
       shuffleDelta,
-      score: Math.round(p.skillScore),
+      powerExtraIce,
+      score: Math.round(safeScore),
       winRate: Math.round(winRate * 100)
     };
   }
@@ -70,14 +110,27 @@
     const p = Object.assign(defaultPlayerProfile(), profile || {});
     p.played++;
     const peakRatio = Math.max(0, Math.min(1, outcome.peakBeltRatio || 0));
-    const boosters = outcome.boostersUsed || 0;
-    const revives = outcome.revivesUsed || 0;
-    const combo = outcome.maxCombo || 0;
+    const boosters = Math.max(0, Math.floor(outcome.boostersUsed || 0));
+    const revives = Math.max(0, Math.floor(outcome.revivesUsed || 0));
+    const combo = Math.max(0, Math.floor(outcome.maxCombo || 0));
+    const avgTapSec = Number.isFinite(Number(outcome.avgTapInterval)) ? Number(outcome.avgTapInterval) : 1.8;
 
     p.avgBeltPeak = p.played === 1 ? peakRatio : p.avgBeltPeak * 0.7 + peakRatio * 0.3;
     p.avgCombo = p.played === 1 ? combo : p.avgCombo * 0.7 + combo * 0.3;
     p.totalBoosters += boosters;
     p.totalRevives += revives;
+
+    const hist = Array.isArray(p.recentHistory) ? p.recentHistory.slice(-7) : [];
+    hist.push({
+      lvl: Number(outcome.levelNum) || 0,
+      won: !!outcome.won,
+      boosters,
+      revives,
+      peakBelt: Number(peakRatio.toFixed(2)),
+      maxCombo: combo,
+      avgTapSec: Number(Math.max(0.2, Math.min(10, avgTapSec)).toFixed(2))
+    });
+    p.recentHistory = hist;
 
     let delta = 0;
     if (outcome.won) {
@@ -85,8 +138,10 @@
       p.winStreak++;
       p.lossStreak = 0;
       delta += 5;
-      if (boosters === 0 && revives === 0) delta += 4;
-      else delta -= Math.min(3, boosters * 1.2 + revives * 2.5);
+      // Using powers to win now nudges tension UP subtly (instead of dropping difficulty!)
+      if (boosters > 0) delta += Math.min(5, boosters * 1.4);
+      else if (revives === 0) delta += 3.5;
+      if (revives > 0) delta -= Math.min(3, revives * 2);
       if (peakRatio < 0.65) delta += 2.5;
       if (combo >= 5) delta += 2;
       if (p.winStreak >= 3) delta += 1.5;
@@ -316,11 +371,13 @@
           if (cell && cell.kind === 'block' && cell.ice > 0) { cell.ice = 0; thawed++; }
         }
       }
-    } else if (adapt.tier === 'Master' && spec.level >= 5) {
-      // Silent Master boost: add up to 2 subtle ice shells on mid rows
+    } else if ((adapt.tier === 'Master' || adapt.powerExtraIce > 0) && spec.level >= 5) {
+      // Silent Master / Power-Heavy adaptation: add subtle frosted ice shells on mid rows
       let added = 0;
-      for (let r = 1; r < rows - 1 && added < 2; r++) {
-        for (let c = 0; c < cols && added < 2; c++) {
+      const targetIce = (adapt.tier === 'Master' ? 2 : 0) + (adapt.powerExtraIce || 0);
+      const maxIce = Math.min(3, targetIce);
+      for (let r = 1; r < rows - 1 && added < maxIce; r++) {
+        for (let c = 0; c < cols && added < maxIce; c++) {
           const cell = parsed.grid[r][c];
           if (cell && cell.kind === 'block' && !cell.arrow && !cell.mystery && !cell.ice) {
             cell.ice = 1;
@@ -367,6 +424,7 @@
       tip: spec.tip || null,
       beltSpeed: Number((baseSpeed * speedFactor).toFixed(3)),
       adaptiveTier: mercyActive ? 'Mercy' : adapt.tier,
+      adaptivePattern: mercyActive ? 'Mercy' : adapt.pattern,
       adaptiveOffset: mercyActive ? Number((-0.25 - mercyStrength * 0.15).toFixed(2)) : adapt.offset,
       mercyActive,
       isPeak: spec.level % 10 === 0,
@@ -494,6 +552,7 @@
     DIR_MAP,
     HANDCRAFTED_COUNT: HANDCRAFTED_SPECS.length,
     defaultPlayerProfile,
+    predictPlayerPattern,
     computeAdaptiveProfile,
     updatePlayerProfile,
     computeAirSet,

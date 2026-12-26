@@ -192,6 +192,17 @@
         avgBeltPeak: Number.isFinite(Number(rp.avgBeltPeak)) ? Math.max(0, Math.min(1, Number(rp.avgBeltPeak))) : d.avgBeltPeak,
         avgCombo: Number.isFinite(Number(rp.avgCombo)) ? Math.max(0, Math.min(999, Number(rp.avgCombo))) : d.avgCombo,
         skillScore: Number.isFinite(Number(rp.skillScore)) ? Math.max(10, Math.min(98, Number(rp.skillScore))) : d.skillScore,
+        recentHistory: Array.isArray(rp.recentHistory)
+          ? rp.recentHistory.filter(isPlainObj).slice(-8).map((h) => ({
+            lvl: clampInt(h.lvl, 0, Levels.MAX_LEVELS, 0),
+            won: !!h.won,
+            boosters: clampInt(h.boosters, 0, 99, 0),
+            revives: clampInt(h.revives, 0, 99, 0),
+            peakBelt: Number.isFinite(Number(h.peakBelt)) ? Math.max(0, Math.min(1, Number(h.peakBelt))) : 0.5,
+            maxCombo: clampInt(h.maxCombo, 0, 999, 0),
+            avgTapSec: Number.isFinite(Number(h.avgTapSec)) ? Math.max(0.2, Math.min(10, Number(h.avgTapSec))) : 1.8
+          }))
+          : [],
         enabled: rp.enabled !== false
       };
     }
@@ -473,11 +484,13 @@
     state.totalCleared++;
     // Silently update invisible Adaptive AI profile
     state.profile = Levels.updatePlayerProfile(state.profile, {
+      levelNum: lvl,
       won: true,
       boostersUsed: engine.boostersUsed,
       revivesUsed: engine.revivesUsed,
       peakBeltRatio: engine.peakBeltRatio,
-      maxCombo: maxCombo || 0
+      maxCombo: maxCombo || 0,
+      avgTapInterval: engine.avgTapInterval
     });
     persist();
     syncHud();
@@ -513,11 +526,13 @@
     // Silently record retry count for this stage (10+ activates invisible mercy!)
     state.levelRetries[engine.levelNum] = (state.levelRetries[engine.levelNum] || 0) + 1;
     state.profile = Levels.updatePlayerProfile(state.profile, {
+      levelNum: engine.levelNum,
       won: false,
       boostersUsed: engine.boostersUsed,
       revivesUsed: engine.revivesUsed,
       peakBeltRatio: 1.0,
-      maxCombo: engine.maxCombo
+      maxCombo: engine.maxCombo,
+      avgTapInterval: engine.avgTapInterval
     });
     persist();
     syncHud();

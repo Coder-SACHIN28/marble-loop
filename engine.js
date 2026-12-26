@@ -128,6 +128,8 @@
       this.lastTapTime = 0;
       this.avgTapInterval = 1.6;
       this.liveAdjustCount = 0;
+      this.powerPressure = 0;  // silent in-game counter-tension when player uses power-ups
+      this.adaptivePattern = 'Steady';
       this.totalBlocks = 0;
       this.clearedBlocks = 0;
       this.totalTrays = 0;
@@ -149,9 +151,11 @@
       this.beltSpeed = this.baseBeltSpeed;
       this.speedMultiplier = 1.0;
       this.adaptiveTier = data.adaptiveTier || 'Balanced';
+      this.adaptivePattern = data.adaptivePattern || 'Steady';
       this.adaptiveOffset = data.adaptiveOffset || 0;
       this.mercyActive = !!data.mercyActive;
       this.liveDiffBias = 0;
+      this.powerPressure = 0;
       this.aiTimer = 0;
       this.matchingTaps = 0;
       this.totalPopTaps = 0;
@@ -541,7 +545,7 @@
           }
         }
       }
-      if (pulled > 0) { this.boostersUsed++; this.fullTimer = 0; if (this.cb.onBooster) this.cb.onBooster('magnet'); }
+      if (pulled > 0) { this.boostersUsed++; this._onSilentPowerUse(); this.fullTimer = 0; if (this.cb.onBooster) this.cb.onBooster('magnet'); }
       return pulled > 0;
     }
 
@@ -567,7 +571,7 @@
     useShuffle() {
       if (this.status !== 'playing' || this.paused) return false;
       const changed = this._shuffleInternal();
-      if (changed > 0) { this.boostersUsed++; if (this.cb.onBooster) this.cb.onBooster('shuffle'); }
+      if (changed > 0) { this.boostersUsed++; this._onSilentPowerUse(); if (this.cb.onBooster) this.cb.onBooster('shuffle'); }
       return changed > 0;
     }
 
@@ -633,7 +637,7 @@
           sourced++;
         }
       }
-      if (sourced > 0) { this.boostersUsed++; this.fullTimer = 0; if (this.cb.onBooster) this.cb.onBooster('wand'); return true; }
+      if (sourced > 0) { this.boostersUsed++; this._onSilentPowerUse(); this.fullTimer = 0; if (this.cb.onBooster) this.cb.onBooster('wand'); return true; }
       return false;
     }
 
@@ -721,6 +725,7 @@
         }
         this.fullTimer = 0;
         this.boostersUsed++;
+        this._onSilentPowerUse();
         this.screenShake = Math.max(this.screenShake, 3.4);
         this.popTexts.push({
           text: `-${sucked} Cleared!`,
@@ -810,6 +815,7 @@
       if (hit > 0) {
         this.screenShake = Math.max(this.screenShake, 4.2);
         this.boostersUsed++;
+        this._onSilentPowerUse();
         if (this.cb.onIceCrack) this.cb.onIceCrack();
         if (this.cb.onBooster) this.cb.onBooster('hammer');
       }
@@ -1005,16 +1011,29 @@
     }
 
     /**
-     * Upgraded Silent Real-Time In-Game Adaptive AI Director (100% invisible — ZERO UI/popups).
-     * Reads tap accuracy, decision tempo, belt pressure trend, combo momentum & 2-move future lookahead,
-     * and subtly tunes deeper trays (never touching col[0]!) while keeping 100% parity & solvability.
+     * Silent Power-Up Counter-Response (100% invisible — zero UI/popups).
+     * When a player uses a power-up (and is NOT in 10+ retry mercy), silently raises
+     * tension slightly & predicts a smart counter-order on UNSEEN deeper trays (idx >= 5)!
      */
-    _runSilentInGameDirector() {
+    _onSilentPowerUse() {
+      if (this.mercyActive) return;
+      this.powerPressure = Math.min(8, this.powerPressure + 1);
+      this.liveDiffBias = Math.min(0.36, this.liveDiffBias + 0.055);
+      this._runSilentInGameDirector(true);
+    }
+
+    /**
+     * Upgraded Silent Real-Time In-Game Adaptive AI Director (100% invisible — ZERO UI/popups).
+     * Combines past-level predicted pattern, live power-up pressure, tap tempo, belt trend,
+     * combo momentum & 2-move future lookahead. Only swaps UNSEEN trays (idx >= 5!) so
+     * players NEVER see visible trays morphing, while keeping 100% parity & solvability!
+     */
+    _runSilentInGameDirector(fromPowerUse = false) {
       const beltOcc = this.getBeltOccupiedCount();
-      const beltTrend = beltOcc - this.prevBeltOcc; // positive = filling up fast!
+      const beltTrend = beltOcc - this.prevBeltOcc;
       this.prevBeltOcc = beltOcc;
       const accuracy = this.totalPopTaps > 0 ? this.matchingTaps / this.totalPopTaps : 0.65;
-      const fastPlayer = this.totalPopTaps >= 3 && this.avgTapInterval <= 1.25;
+      const fastPlayer = this.totalPopTaps >= 3 && this.avgTapInterval <= 1.35;
       const hesitating = this.totalPopTaps >= 3 && this.avgTapInterval >= 3.2;
 
       const exposedColors = {};
@@ -1036,66 +1055,72 @@
         }
       }
 
-      // 2-move future coverage: how many current front/next trays match belt or exposed crates?
+      // 2-move future coverage across visible front trays
       let frontCoverage = 0;
       for (let c = 0; c < NUM_COLUMNS; c++) {
         const f = this.columns[c][0];
         if (f && (beltColors[f.color] || exposedColors[f.color])) frontCoverage++;
       }
 
-      const helpThreshold = this.mercyActive ? 10 : 14;
-      const struggling = beltOcc >= helpThreshold
-        || (beltTrend >= 4 && beltOcc >= 11)
-        || (this.totalPopTaps >= 4 && accuracy < 0.48)
-        || (hesitating && frontCoverage <= 1);
-      const dominating = !this.mercyActive
-        && this.totalPopTaps >= 3
-        && (accuracy >= 0.74 || this.comboCount >= 3 || fastPlayer)
-        && this.liveBeltAvg <= 0.58
-        && beltOcc <= 11
-        && this.revivesUsed === 0;
+      const helpThreshold = this.mercyActive ? 10 : 15;
+      const struggling = !fromPowerUse && (
+        beltOcc >= helpThreshold
+        || (beltTrend >= 4 && beltOcc >= 12)
+        || (this.totalPopTaps >= 4 && accuracy < 0.46)
+        || (hesitating && frontCoverage <= 1)
+      );
+      const pastAggressive = this.adaptivePattern === 'Power-Heavy' || this.adaptivePattern === 'Fast-Rising';
+      const dominating = !this.mercyActive && (
+        fromPowerUse
+        || this.powerPressure >= 1
+        || pastAggressive
+        || (this.totalPopTaps >= 3 && (accuracy >= 0.72 || this.comboCount >= 3 || fastPlayer) && this.liveBeltAvg <= 0.62 && beltOcc <= 12)
+      );
+
+      // STRICT UNSEEN BOUNDARY: renderer shows indices 0..4, so silent AI ONLY reorders idx >= 5!
+      const UNSEEN_START = 5;
 
       if (struggling) {
         const floorBias = this.mercyActive ? -0.35 : -0.28;
         this.liveDiffBias = Math.max(floorBias, this.liveDiffBias - (this.mercyActive ? 0.09 : 0.05));
-        // Quietly float the highest-impact matching tray to depth 1 (right behind visible col[0]!)
         let bestCol = -1, bestIdx = -1, bestScore = 0;
         for (let c = 0; c < NUM_COLUMNS; c++) {
           const col = this.columns[c];
-          if (col.length < 3) continue;
-          const next = col[1];
-          const nextScore = (beltColors[next.color] || 0) * 4 + (exposedColors[next.color] || 0) * 1.5;
-          if (this.mercyActive && maxBeltColor && beltOcc >= 16 && next.color === maxBeltColor) continue;
-          for (let j = 2; j < col.length; j++) {
+          if (col.length <= UNSEEN_START + 1) continue;
+          const slotScore = (beltColors[col[UNSEEN_START].color] || 0) * 4 + (exposedColors[col[UNSEEN_START].color] || 0) * 1.5;
+          for (let j = UNSEEN_START + 1; j < col.length; j++) {
             const sc = (beltColors[col[j].color] || 0) * 4 + (exposedColors[col[j].color] || 0) * 1.5
-              + (this.mercyActive && col[j].color === maxBeltColor ? 6 : 0);
-            if (sc > nextScore + 1.5 && sc > bestScore) {
+              + (this.mercyActive && maxBeltColor && col[j].color === maxBeltColor ? 6 : 0);
+            if (sc > slotScore + 1.5 && sc > bestScore) {
               bestScore = sc; bestCol = c; bestIdx = j;
             }
           }
         }
-        if (bestCol >= 0 && bestIdx > 1) {
+        if (bestCol >= 0) {
           const col = this.columns[bestCol];
-          [col[1], col[bestIdx]] = [col[bestIdx], col[1]];
+          [col[UNSEEN_START], col[bestIdx]] = [col[bestIdx], col[UNSEEN_START]];
           this.liveAdjustCount++;
         }
       } else if (dominating) {
-        this.liveDiffBias = Math.min(0.28, this.liveDiffBias + (this.comboCount >= 4 ? 0.05 : 0.035));
-        // Subtle 2-move tension: slide a buried-color tray up to depth 2..3 in a deep column (keeps 100% solvable!)
+        const boost = fromPowerUse ? 0.0 : (this.powerPressure >= 1 ? 0.04 : 0.03);
+        this.liveDiffBias = Math.min(0.36, this.liveDiffBias + boost);
+        // Future-move prediction: surface a buried/bottleneck color into UNSEEN idx=5 for subtle upcoming suspense!
         for (let attempt = 0; attempt < NUM_COLUMNS; attempt++) {
           const colIdx = (Math.floor(this.elapsed * 3) + attempt) % NUM_COLUMNS;
           const col = this.columns[colIdx];
-          if (!col || col.length < 5) continue;
-          const targetDepth = col.length >= 7 ? 3 : 2;
+          if (!col || col.length <= UNSEEN_START + 1) continue;
           let swapped = false;
-          for (let j = targetDepth + 1; j < col.length; j++) {
+          let bestIdx = -1, bestRisk = -999;
+          for (let j = UNSEEN_START + 1; j < col.length; j++) {
             const cand = col[j].color;
-            if (buriedColors[cand] && !exposedColors[cand] && !beltColors[cand]) {
-              [col[targetDepth], col[j]] = [col[j], col[targetDepth]];
-              this.liveAdjustCount++;
-              swapped = true;
-              break;
-            }
+            // Higher risk = more buried & less immediately exposed/on-belt (creates clever upcoming tension!)
+            const risk = (buriedColors[cand] || 0) * 2.5 - (exposedColors[cand] || 0) * 2 - (beltColors[cand] || 0) * 3;
+            if (risk > bestRisk && risk > 0) { bestRisk = risk; bestIdx = j; }
+          }
+          if (bestIdx > UNSEEN_START) {
+            [col[UNSEEN_START], col[bestIdx]] = [col[bestIdx], col[UNSEEN_START]];
+            this.liveAdjustCount++;
+            swapped = true;
           }
           if (swapped) break;
         }
@@ -1458,6 +1483,7 @@
         peakBeltRatio: Number(this.peakBeltRatio.toFixed(2)),
         liveDiffBias: Number(this.liveDiffBias.toFixed(2)),
         liveAdjustCount: this.liveAdjustCount,
+        powerPressure: this.powerPressure,
         mercyActive: this.mercyActive
       };
     }
