@@ -132,10 +132,15 @@
       osc.stop(t + dur + 0.02);
     }
 
+    _sfxTone(freq, peak, dur, type = 'triangle', delay = 0) {
+      if (!this.sfxOn) return;
+      this._tone(freq, peak, dur, type, delay);
+    }
+
     playBeltDrop() {
       const k = `conv_${(this.convIdx++ % 4) + 1}`;
       if (!this._playBuf(k, 0.38, 0.96 + Math.random() * 0.1)) {
-        this._tone(520 + Math.random() * 60, 0.045, 0.05, 'sine');
+        this._sfxTone(520 + Math.random() * 60, 0.045, 0.05, 'sine');
       }
     }
 
@@ -146,17 +151,20 @@
       }
       if (!this.sfxOn || this.adMuted || !this.ctx || this.ctx.state !== 'running') return;
       for (let i = 0; i < 6; i++) {
-        this._tone(340 + i * 52, 0.1, 0.075, 'sine', i * 0.03);
+        this._sfxTone(340 + i * 52, 0.1, 0.075, 'sine', i * 0.03);
       }
     }
 
     playIceCrack() {
-      this._tone(1380, 0.13, 0.11, 'triangle', 0);
-      this._tone(1820, 0.09, 0.08, 'sine', 0.03);
+      this._sfxTone(1380, 0.13, 0.11, 'triangle', 0);
+      this._sfxTone(1820, 0.09, 0.08, 'sine', 0.03);
     }
 
     playBoxUnlock() {
-      this._playBuf('box_unlock', 0.55, 1.0);
+      if (!this._playBuf('box_unlock', 0.55, 1.0)) {
+        this._sfxTone(660, 0.08, 0.09, 'sine', 0);
+        this._sfxTone(880, 0.07, 0.12, 'triangle', 0.04);
+      }
     }
 
     playSnap(holeIdx) {
@@ -164,7 +172,7 @@
       const rate = 0.96 + holeIdx * 0.09;
       if (!this._playBuf(k, 0.58, rate)) {
         const f = PENT[Math.min(PENT.length - 1, 3 + holeIdx * 2)];
-        this._tone(f, 0.14, 0.15, 'triangle');
+        this._sfxTone(f, 0.14, 0.15, 'triangle');
       }
     }
 
@@ -172,12 +180,18 @@
       const tk = (this.trayIdx++ % 2 === 0) ? 'tray_done' : 'tray_done2';
       const didTray = this._playBuf(tk, 0.65, Math.min(1.22, 1 + (combo - 1) * 0.04));
       if (!didTray) {
-        [587.33, 739.99, 880.0, 1174.66].forEach((f, i) => this._tone(f, 0.11, 0.28, 'triangle', i * 0.04));
+        [587.33, 739.99, 880.0, 1174.66].forEach((f, i) => this._sfxTone(f, 0.11, 0.28, 'triangle', i * 0.04));
       }
-      // Play real studio Combo stinger!
+      // Play studio Combo stinger (or ascending sparkle chime online!)
       const tiers = [null, 'combo_nice', 'combo_great', 'combo_awesome', 'combo_amazing', 'combo_perfect'];
       const ck = tiers[Math.min(5, Math.max(0, combo))];
-      if (ck && combo >= 2) this._playBuf(ck, 0.72, 1.0);
+      if (ck && combo >= 2) {
+        if (!this._playBuf(ck, 0.72, 1.0)) {
+          const base = 784 + Math.min(4, combo - 2) * 110;
+          this._sfxTone(base, 0.09, 0.18, 'sine', 0.12);
+          this._sfxTone(base * 1.25, 0.08, 0.24, 'triangle', 0.17);
+        }
+      }
     }
 
     playLocked() {
@@ -193,9 +207,21 @@
       osc.start(t); osc.stop(t + 0.11);
     }
 
-    playBooster() {
+    playBooster(kind) {
+      if (kind === 'freeze') {
+        this._sfxTone(1046.5, 0.11, 0.26, 'sine', 0);
+        this._sfxTone(1318.5, 0.10, 0.30, 'triangle', 0.05);
+        this._sfxTone(1568.0, 0.09, 0.34, 'sine', 0.11);
+        return;
+      }
+      if (kind === 'hammer') {
+        this._sfxTone(150, 0.18, 0.14, 'triangle', 0);
+        this._sfxTone(1480, 0.11, 0.16, 'sine', 0.03);
+        this._sfxTone(1975, 0.08, 0.14, 'triangle', 0.07);
+        return;
+      }
       if (!this._playBuf('powerup', 0.72, 1.0)) {
-        [440, 587.33, 739.99, 880, 1174.66].forEach((f, i) => this._tone(f, 0.11, 0.24, 'sine', i * 0.048));
+        [440, 587.33, 739.99, 880, 1174.66].forEach((f, i) => this._sfxTone(f, 0.11, 0.24, 'sine', i * 0.048));
       }
     }
 
@@ -204,18 +230,18 @@
       this._playBuf('coins', 0.55, 1.0);
       if (!a) {
         const n = [587.33, 739.99, 880.0, 1174.66, 880.0, 1174.66];
-        [0, 0.09, 0.18, 0.30, 0.44, 0.56].forEach((d, i) => this._tone(n[i], 0.15, i === 5 ? 0.5 : 0.2, 'triangle', d));
+        [0, 0.09, 0.18, 0.30, 0.44, 0.56].forEach((d, i) => this._sfxTone(n[i], 0.15, i === 5 ? 0.5 : 0.2, 'triangle', d));
       }
     }
 
     playFail() {
       if (!this._playBuf('retry', 0.7, 1.0)) {
-        [330, 293.66, 246.94].forEach((f, i) => this._tone(f, 0.11, 0.28, 'sawtooth', i * 0.14));
+        [330, 293.66, 246.94].forEach((f, i) => this._sfxTone(f, 0.11, 0.28, 'sawtooth', i * 0.14));
       }
     }
 
     playClick() {
-      if (!this._playBuf('click', 0.52, 1.0)) this._tone(680, 0.065, 0.065, 'sine');
+      if (!this._playBuf('click', 0.52, 1.0)) this._sfxTone(680, 0.065, 0.065, 'sine');
     }
   }
 

@@ -2,8 +2,8 @@
 (function () {
   'use strict';
 
-  // Testing Mode: flip to false before final CrazyGames public release!
-  const DEV_UNLOCK_ALL = true;
+  // Production Progression: Stage 1 unlocked; clear each stage to unlock the next!
+  const DEV_UNLOCK_ALL = false;
   const BOOSTER_COST = 40;
   const REVIVE_COST = 60;
   const STAR_REWARDS = { 1: 30, 2: 50, 3: 80 };
@@ -114,9 +114,20 @@
 
   function hydrateSave(raw) {
     if (!raw || typeof raw !== 'object') return;
-    if (typeof raw.unlockedLevel === 'number') state.unlockedLevel = Math.max(DEV_UNLOCK_ALL ? Levels.MAX_LEVELS : 1, raw.unlockedLevel);
-    if (typeof raw.activeChapter === 'number') state.activeChapter = Math.max(0, Math.min(4, raw.activeChapter));
     if (raw.stars && typeof raw.stars === 'object') state.stars = raw.stars;
+    // Ensure old test-mode saves (unlockedLevel: 100) respect real earned progression!
+    let maxStarred = 0;
+    for (const [k, v] of Object.entries(state.stars)) if (Number(v) > 0) maxStarred = Math.max(maxStarred, Number(k));
+    const earnedCap = Math.min(Levels.MAX_LEVELS, maxStarred + 1);
+    if (DEV_UNLOCK_ALL) {
+      state.unlockedLevel = Levels.MAX_LEVELS;
+    } else {
+      const savedUnlock = typeof raw.unlockedLevel === 'number' ? raw.unlockedLevel : 1;
+      state.unlockedLevel = Math.max(1, Math.min(savedUnlock, earnedCap));
+    }
+    const maxCh = Math.min(4, Math.floor((state.unlockedLevel - 1) / Levels.CHAPTER_SIZE));
+    if (typeof raw.activeChapter === 'number') state.activeChapter = Math.max(0, Math.min(maxCh, raw.activeChapter));
+    else state.activeChapter = maxCh;
     if (typeof raw.coins === 'number') state.coins = raw.coins;
     if (raw.boosters && typeof raw.boosters === 'object') state.boosters = Object.assign({ magnet: 3, shuffle: 3, wand: 3, freeze: 3, hammer: 3 }, raw.boosters);
     if (typeof raw.sfx === 'boolean') state.sfx = raw.sfx;
@@ -139,7 +150,7 @@
     onBallSnap: (h) => audio.playSnap(h),
     onTrayComplete: (combo) => audio.playTrayClear(combo),
     onLocked: () => audio.playLocked(),
-    onBooster: () => audio.playBooster(),
+    onBooster: (kind) => audio.playBooster(kind),
     onWin: (lvl, maxCombo) => handleWin(lvl, maxCombo),
     onFail: () => handleFail()
   });
@@ -196,7 +207,7 @@
 
     el.mapSubtitle.textContent = DEV_UNLOCK_ALL
       ? `Test Mode: All 100 Unlocked • Showing ${fromLvl}–${toLvl}`
-      : `100 Stages • Chapter ${state.activeChapter + 1}: ${fromLvl}–${toLvl}`;
+      : `Chapter ${state.activeChapter + 1} • Stages ${fromLvl}–${toLvl} • Drag to Explore`;
 
     // Render sleek chapter switcher pills (shows unlocked 20-level windows!)
     el.chapterStrip.innerHTML = '';
@@ -339,7 +350,8 @@
   }
 
   function startStage(lvl) {
-    const clamped = Math.max(1, Math.min(Levels.MAX_LEVELS, Math.floor(lvl)));
+    let clamped = Math.max(1, Math.min(Levels.MAX_LEVELS, Math.floor(lvl)));
+    if (!DEV_UNLOCK_ALL && clamped > state.unlockedLevel) clamped = state.unlockedLevel;
     state.activeChapter = Math.floor((clamped - 1) / Levels.CHAPTER_SIZE);
     el.mapView.hidden = true;
     el.playView.hidden = false;

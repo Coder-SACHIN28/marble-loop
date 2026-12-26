@@ -177,6 +177,16 @@
       ctx.fillStyle = 'rgba(72, 118, 210, 0.08)';
       roundRect(ctx, L.gridX - 7, L.gridY - 7, L.gridW + 14, L.gridH + 14, 15);
       ctx.fill();
+
+      // Adrenaline clutch crimson pulse around the board when belt reaches 17+/20!
+      const beltOcc = engine.getBeltOccupiedCount();
+      if (beltOcc >= CONVEYOR_SLOTS - 3 && engine.status === 'playing' && engine.freezeTimer <= 0) {
+        const pulse = 0.28 + 0.34 * (0.5 + 0.5 * Math.sin(engine.elapsed * 11));
+        roundRect(ctx, b.x - 3, b.y - 3, b.w + 6, b.h + 6, b.r + 3);
+        ctx.strokeStyle = `rgba(255, 68, 96, ${pulse.toFixed(3)})`;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -436,6 +446,24 @@
         ctx.moveTo(-hw + s * 0.24, -hw + s * 0.68);
         ctx.lineTo(-hw + s * 0.68, -hw + s * 0.24);
         ctx.stroke();
+      } else if (cell.exposed) {
+        // Gentle living gloss shimmer sweeping across ready-to-tap crates!
+        const phase = ((now * 0.55 + (x + y) * 0.008) % 3.4);
+        if (phase < 0.72) {
+          const sx = -hw - s * 0.4 + (phase / 0.72) * s * 1.9;
+          ctx.save();
+          roundRect(ctx, -hw + 2, -hw + 2, s - 4, s - 5, Math.max(4, rad - 2));
+          ctx.clip();
+          ctx.translate(sx, 0);
+          ctx.rotate(0.45);
+          const sh = ctx.createLinearGradient(-10, 0, 10, 0);
+          sh.addColorStop(0, 'rgba(255,255,255,0)');
+          sh.addColorStop(0.5, 'rgba(255,255,255,0.28)');
+          sh.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = sh;
+          ctx.fillRect(-10, -s, 20, s * 2);
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -765,10 +793,25 @@
 
     _drawFlyingBalls(ctx, engine) {
       for (const fb of engine.flyingBalls) {
+        const col = PALETTE[fb.color] || PALETTE.R;
         const t = fb.t, e = 1 - Math.pow(1 - t, 2.4);
         const x = fb.sx + (fb.dx - fb.sx) * e;
         const y = fb.sy + (fb.dy - fb.sy) * e - Math.sin(t * Math.PI) * fb.arcH;
-        this._drawMarble(ctx, x, y, engine.layout.ballR * (1 + Math.sin(t * Math.PI) * 0.24), PALETTE[fb.color] || PALETTE.R);
+        // Glowing magnetic comet trail for juicy tray-snap satisfaction!
+        ctx.save();
+        for (let k = 1; k <= 3; k++) {
+          const pt = Math.max(0, t - k * 0.085);
+          const pe = 1 - Math.pow(1 - pt, 2.4);
+          const tx = fb.sx + (fb.dx - fb.sx) * pe;
+          const ty = fb.sy + (fb.dy - fb.sy) * pe - Math.sin(pt * Math.PI) * fb.arcH;
+          ctx.globalAlpha = 0.34 - k * 0.09;
+          ctx.fillStyle = col.hi;
+          ctx.beginPath();
+          ctx.arc(tx, ty, engine.layout.ballR * (0.78 - k * 0.14), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        this._drawMarble(ctx, x, y, engine.layout.ballR * (1 + Math.sin(t * Math.PI) * 0.24), col, t * 7.5);
       }
     }
 
