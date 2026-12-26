@@ -1,4 +1,4 @@
-/* Orb Foundry — Smooth Physics Engine: 4-Box Dispatch Limit, Dynamic Turbo Belt Speed, Silky Intake Curves */
+/* Marble Loop — Smooth Physics Engine: 3-Box Dispatch Limit, Funnel-Driven Turbo Belt Speed, Silky Intake Curves */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory(require('./levels.js'));

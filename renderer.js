@@ -1,4 +1,4 @@
-/* Orb Foundry — Glossy Clean Toy-Jewel Renderer (Zero Symbol Clutter, Smooth Drop, Spinning Gears & Turbo FX) */
+/* Marble Loop — Glossy Clean Toy-Jewel Renderer (Zero Symbol Clutter, Smooth Drop, Spinning Gears & Turbo FX) */
 (function (root) {
   'use strict';
 

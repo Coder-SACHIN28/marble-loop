@@ -1,4 +1,4 @@
-/* Orb Foundry — Original Palette, 25 Hand-Crafted Stages + Infinite Procedural Generator (26+) */
+/* Marble Loop — Original Palette, 25 Hand-Crafted Stages + Procedural Stages (26–100) */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory();
@@ -356,7 +356,7 @@
     };
   }
 
-  // 25 100%-Original Hand-Crafted Orb Foundry Stages
+  // 25 100%-Original Hand-Crafted Marble Loop Stages
   const HANDCRAFTED_SPECS = [
     { level: 1,  seed: 1001, shuffleWindow: 2, board: ['G R T', 'T G R', 'R T G'] },
     { level: 2,  seed: 1002, shuffleWindow: 3, board: ['Y U R G', 'G R Y U', 'U Y G R'] },

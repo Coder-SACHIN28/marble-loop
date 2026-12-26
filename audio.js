@@ -1,4 +1,4 @@
-/* Orb Foundry — Real Extracted AudioBuffer SFX Engine (with instant Web Audio Synth fallback) */
+/* Marble Loop — Real Extracted AudioBuffer SFX Engine (with instant Web Audio Synth fallback) */
 (function (root) {
   'use strict';
 

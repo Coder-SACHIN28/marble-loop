@@ -1,4 +1,4 @@
-# Orb Foundry
+# Marble Loop
 
 A juicy HTML5 marble-sorting conveyor-belt puzzle game built with zero external dependencies, 60 FPS Canvas physics, 100 stages across 5 chapters, a 1–3 star progression system, and clean Web Audio fallback SFX.
 

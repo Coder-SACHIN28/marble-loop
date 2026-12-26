@@ -1,4 +1,4 @@
-/* Orb Foundry — CrazyGames Basic Launch SDK v3 Adapter (Lifecycle + Cloud Save, ZERO Ads) */
+/* Marble Loop — Storage & Lifecycle Adapter (Zero Ads, localStorage fallback) */
 (function (root) {
   'use strict';
 

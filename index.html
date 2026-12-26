@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Orb Foundry — Marble Conveyor Puzzle</title>
+  <title>Marble Loop — Marble Conveyor Puzzle</title>
   <link rel="stylesheet" href="./styles.css?v=5">
   <!-- CrazyGames HTML5 SDK v3 (Basic Launch: lifecycle + cloud save only, zero ads) -->
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
 </head>
 <body>
-  <main class="app-shell" aria-label="Orb Foundry game">
+  <main class="app-shell" aria-label="Marble Loop game">
     <div class="bg-decor" aria-hidden="true">
       <span class="bg-orb o1"></span>
       <span class="bg-orb o2"></span>
@@ -45,15 +45,15 @@
       <!-- Home / Winding Stage Map -->
       <section class="map-view" id="mapView" aria-label="Stage selection map">
         <div class="map-brand">
-          <h1 class="brand-logo" aria-label="Orb Foundry">
-            <svg class="logo-svg" viewBox="0 0 380 108" role="img" aria-label="Orb Foundry">
+          <h1 class="brand-logo" aria-label="Marble Loop">
+            <svg class="logo-svg" viewBox="0 0 380 112" role="img" aria-label="Marble Loop">
               <defs>
-                <linearGradient id="orbGrad" x1="0" y1="0" x2="1" y2="1">
+                <linearGradient id="marbleGrad" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0%" stop-color="#ff6b7a"/>
                   <stop offset="50%" stop-color="#ffd84d"/>
                   <stop offset="100%" stop-color="#2ef2c1"/>
                 </linearGradient>
-                <linearGradient id="foundryGrad" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="loopGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#ffffff"/>
                   <stop offset="55%" stop-color="#eef5ff"/>
                   <stop offset="100%" stop-color="#bdd8ff"/>
@@ -65,15 +65,16 @@
                 <radialGradient id="dotR" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#ff7a92"/><stop offset="100%" stop-color="#e01d41"/></radialGradient>
                 <radialGradient id="dotG" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#76ffc0"/><stop offset="100%" stop-color="#06b562"/></radialGradient>
                 <radialGradient id="dotY" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#fff28a"/><stop offset="100%" stop-color="#f5aa00"/></radialGradient>
+                <radialGradient id="dotB" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#7ed8ff"/><stop offset="100%" stop-color="#1967e5"/></radialGradient>
               </defs>
               <!-- Decorative glossy marbles flanking logo -->
-              <circle cx="94" cy="30" r="11" fill="url(#dotR)"/>
-              <circle cx="286" cy="30" r="11" fill="url(#dotG)"/>
-              <circle cx="116" cy="14" r="6.5" fill="url(#dotY)"/>
-              <circle cx="264" cy="14" r="6.5" fill="url(#dotY)"/>
+              <circle cx="42" cy="76" r="11" fill="url(#dotR)"/>
+              <circle cx="338" cy="76" r="11" fill="url(#dotG)"/>
+              <circle cx="72" cy="84" r="7" fill="url(#dotY)"/>
+              <circle cx="308" cy="84" r="7" fill="url(#dotB)"/>
               <g filter="url(#logoShadow)" text-anchor="middle" font-family="'Segoe UI Black','Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif" font-weight="900">
-                <text x="190" y="45" font-size="44" letter-spacing="4" fill="url(#orbGrad)" stroke="#102b68" stroke-width="5" stroke-linejoin="round" paint-order="stroke">ORB</text>
-                <text x="190" y="92" font-size="48" letter-spacing="2" fill="url(#foundryGrad)" stroke="#102b68" stroke-width="6" stroke-linejoin="round" paint-order="stroke">FOUNDRY</text>
+                <text x="190" y="48" font-size="48" letter-spacing="2.5" fill="url(#marbleGrad)" stroke="#102b68" stroke-width="6" stroke-linejoin="round" paint-order="stroke">MARBLE</text>
+                <text x="190" y="96" font-size="52" letter-spacing="4" fill="url(#loopGrad)" stroke="#102b68" stroke-width="6" stroke-linejoin="round" paint-order="stroke">LOOP</text>
               </g>
             </svg>
           </h1>
@@ -97,10 +98,10 @@
       </section>
 
       <!-- Active Gameplay View -->
-      <section class="play-view" id="playView" hidden aria-label="Orb Foundry puzzle board">
+      <section class="play-view" id="playView" hidden aria-label="Marble Loop puzzle board">
         <div class="canvas-wrap" id="canvasWrap">
-          <canvas id="gameCanvas" aria-label="Orb Foundry marble sorting board. Tap glowing crates to drop marbles onto the brass conveyor belt.">
-            Orb Foundry interactive puzzle board. Please enable JavaScript to play.
+          <canvas id="gameCanvas" aria-label="Marble Loop marble sorting board. Tap glowing crates to drop marbles onto the conveyor belt.">
+            Marble Loop interactive puzzle board. Please enable JavaScript to play.
           </canvas>
           <div class="sr-only" id="liveAnnouncer" aria-live="polite"></div>
         </div>
