@@ -35,9 +35,11 @@
         sp: 0.4 + (i % 4) * 0.18,
         ph: i * 1.1
       }));
-      // Preload authentic glossy 3D Combo_*.png sprites extracted from XAPK (HTTP mode)
+      // Preload optional glossy 3D Combo_*.png sprites in local dev (falls back cleanly to styled canvas text online)
       this.comboImgs = {};
-      if (root.location?.protocol?.startsWith('http')) {
+      const host = root.location?.hostname || '';
+      const hasLocalAssets = root.location?.protocol?.startsWith('http') && (/^(localhost|127\.0\.0\.1)$/.test(host) || host.includes('ngrok'));
+      if (hasLocalAssets) {
         for (const w of ['Nice', 'Great', 'Awesome', 'Amazing', 'Perfect']) {
           const img = new Image();
           img.src = `./assets_rea/sprites/Combo_${w}.png`;

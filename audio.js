@@ -58,7 +58,9 @@
         this.master.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-      if (!this.loadedStarted && root.location?.protocol?.startsWith('http')) {
+      const host = root.location?.hostname || '';
+      const hasLocalAssets = root.location?.protocol?.startsWith('http') && (/^(localhost|127\.0\.0\.1)$/.test(host) || host.includes('ngrok'));
+      if (!this.loadedStarted && hasLocalAssets) {
         this.loadedStarted = true;
         this._preloadSamples();
       }
