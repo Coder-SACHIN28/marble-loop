@@ -530,6 +530,9 @@
           const h = this._reserveTrayHole(c, b.color);
           if (h >= 0) {
             const p = slotToPoint(this.layout, i + this.beltOffset);
+            const dx = this.layout.trayColsX[c] + this.layout.trayColW / 2;
+            const dy = this.layout.trayAreaTop + this.layout.trayH / 2;
+            this.powerBeams.push({ sx: p.x, sy: p.y, dx, dy, color: '#ff6bbf', t: 0, maxT: 0.38 });
             this.beltSlots[i] = null;
             this._launchBallToTray(p.x, p.y, b.color, c, h, front.id, 0.26);
             pulled++;
@@ -544,6 +547,9 @@
           if (!front || front.color !== fb.color) continue;
           const h = this._reserveTrayHole(c, fb.color);
           if (h >= 0) {
+            const dx = this.layout.trayColsX[c] + this.layout.trayColW / 2;
+            const dy = this.layout.trayAreaTop + this.layout.trayH / 2;
+            this.powerBeams.push({ sx: fb.x, sy: fb.y, dx, dy, color: '#ff6bbf', t: 0, maxT: 0.42 });
             this.funnelBalls.splice(i, 1);
             this._launchBallToTray(fb.x, fb.y, fb.color, c, h, front.id, 0.32);
             pulled++;
@@ -559,7 +565,7 @@
         this.powerFlash = { color: '#ff52a8', t: 0, maxT: 0.36 };
         this._emitRipple(STAGE_W / 2, this.layout.belt.cy, '#ff6bbf', 190);
         this._emitSparkles(STAGE_W / 2, this.layout.belt.cy, '#ff8fd1', 18);
-        this.popTexts.push({ text: 'MAGNET!', x: STAGE_W / 2, y: this.layout.belt.cy, isCombo: true, life: 0, maxLife: 0.95, color: '#ff2f8a', size: 28 });
+        this._pushCenterBanner('MAGNET!', '#ff2f8a', 23, 0.9);
         if (this.cb.onBooster) this.cb.onBooster('magnet');
       }
       return pulled > 0;
@@ -594,7 +600,7 @@
         this.powerFlash = { color: '#ffd234', t: 0, maxT: 0.34 };
         this._emitRipple(STAGE_W / 2, this.layout.trayAreaTop + this.layout.trayH * 0.6, '#18e0c8', 185);
         this._emitSparkles(STAGE_W / 2, this.layout.trayAreaTop + this.layout.trayH * 0.6, '#ffe148', 20);
-        this.popTexts.push({ text: 'SHUFFLE!', x: STAGE_W / 2, y: this.layout.belt.cy, isCombo: true, life: 0, maxLife: 0.95, color: '#0cb8a4', size: 28 });
+        this._pushCenterBanner('SHUFFLE!', '#0cb8a4', 23, 0.9);
         if (this.cb.onBooster) this.cb.onBooster('shuffle');
       }
       return changed > 0;
@@ -654,9 +660,12 @@
         this._updateOnboardingHint();
       }
       let sourced = 0;
+      const surgeDx = this.layout.trayColsX[targetCol] + this.layout.trayColW / 2;
+      const surgeDy = this.layout.trayAreaTop + this.layout.trayH / 2;
       for (const p of pts) {
         const h = this._reserveTrayHole(targetCol, color);
         if (h >= 0) {
+          this.powerBeams.push({ sx: p.x, sy: p.y, dx: surgeDx, dy: surgeDy, color: '#ffe148', t: 0, maxT: 0.44 });
           this._launchBallToTray(p.x, p.y, color, targetCol, h, front.id, 0.26 + sourced * 0.05);
           this._emitSparkles(p.x, p.y, '#ffe666', 6);
           sourced++;
@@ -668,11 +677,9 @@
         this.fullTimer = 0;
         this.screenShake = Math.max(this.screenShake, 4.2);
         this.powerFlash = { color: '#ffe148', t: 0, maxT: 0.40 };
-        const tx = this.layout.trayColsX[targetCol] + this.layout.trayColW / 2;
-        const ty = this.layout.trayAreaTop + this.layout.trayH / 2;
-        this._emitRipple(tx, ty, '#ffe666', 110);
-        this._emitSparkles(tx, ty, '#ffe666', 24);
-        this.popTexts.push({ text: 'SURGE!', x: STAGE_W / 2, y: this.layout.belt.cy, isCombo: true, life: 0, maxLife: 0.95, color: '#f59e00', size: 30 });
+        this._emitRipple(surgeDx, surgeDy, '#ffe666', 110);
+        this._emitSparkles(surgeDx, surgeDy, '#ffe666', 24);
+        this._pushCenterBanner('SURGE!', '#f59e00', 24, 0.92);
         if (this.cb.onBooster) this.cb.onBooster('wand');
         return true;
       }
@@ -749,7 +756,7 @@
       }
 
       if (sucked > 0) {
-        // Remove any deeper trays completed by Vacuum cleanly (keeping exact parity!)
+        // Remove any deeper trays completed by Vacuum cleanly (keeping exact parity + combo per tray!)
         if (completedDeep.length > 0) {
           const doneSet = new Set(completedDeep);
           for (let c = 0; c < NUM_COLUMNS; c++) {
@@ -758,27 +765,19 @@
               if (doneSet.has(col[idx].id)) {
                 col.splice(idx, 1);
                 this.clearedTrays++;
+                this._pushCombo();
+                this._emitSparkles(this.layout.trayColsX[c] + this.layout.trayColW / 2, this.layout.trayAreaTop + this.layout.trayH / 2, '#9bf2ff', 10);
+                if (this.cb.onTrayComplete) this.cb.onTrayComplete(this.comboCount);
               }
             }
           }
-          this._pushCombo();
-          if (this.cb.onTrayComplete) this.cb.onTrayComplete(this.comboCount);
         }
         this.fullTimer = 0;
         this.boostersUsed++;
         this._onSilentPowerUse();
         this.screenShake = Math.max(this.screenShake, 4.5);
         this.powerFlash = { color: '#33e0ff', t: 0, maxT: 0.42 };
-        this.popTexts.push({
-          text: `VACUUM -${sucked}!`,
-          x: STAGE_W / 2,
-          y: this.layout.belt.cy,
-          isCombo: true,
-          life: 0,
-          maxLife: 1.0,
-          color: '#00a8e0',
-          size: 27
-        });
+        this._pushCenterBanner(`VACUUM -${sucked}!`, '#009fd4', 22, 1.0);
         this._emitRipple(STAGE_W / 2, this.layout.belt.cy, '#33e6ff', 200);
         this._emitSparkles(STAGE_W / 2, this.layout.belt.cy, '#a8f6ff', 24);
         if (this.cb.onBooster) this.cb.onBooster('vacuum');
@@ -858,7 +857,7 @@
       if (hit > 0) {
         this.screenShake = Math.max(this.screenShake, 5.6);
         this.powerFlash = { color: '#ffe04d', t: 0, maxT: 0.42 };
-        this.popTexts.push({ text: 'SMASH!', x: STAGE_W / 2, y: this.layout.belt.cy, isCombo: true, life: 0, maxLife: 0.95, color: '#e67e00', size: 30 });
+        this._pushCenterBanner('SMASH!', '#e67e00', 24, 0.92);
         this._emitRipple(STAGE_W / 2, this.layout.boardOuter.y + this.layout.boardOuter.h * 0.48, '#ffe666', 180);
         this.boostersUsed++;
         this._onSilentPowerUse();
@@ -868,8 +867,15 @@
       return hit > 0;
     }
 
+    _pushCenterBanner(text, color, size = 23, maxLife = 0.92) {
+      const y = this.layout.belt.cy;
+      // Clear overlapping center combo/banner text so two words never stack unreadably!
+      this.popTexts = this.popTexts.filter((t) => Math.abs(t.y - y) > 18 || t.life > 0.25);
+      this.popTexts.push({ text, x: STAGE_W / 2, y, isCombo: true, life: 0, maxLife, color, size });
+    }
+
     revive() {
-      if (this.status !== 'fail') return;
+      if (this.status !== 'fail' || this.revivesUsed >= 2) return false;
       this.status = 'playing';
       this.fullTimer = 0;
       this.revivedOnce = true;
@@ -907,6 +913,7 @@
       // Reorder helpful trays WITHOUT double-penalizing boostersUsed or AI skill score!
       this._shuffleInternal();
       if (this.cb.onBooster) this.cb.onBooster('revive');
+      return true;
     }
 
     step(dt) {
@@ -1137,6 +1144,7 @@
       if (struggling) {
         const floorBias = this.mercyActive ? -0.35 : -0.28;
         this.liveDiffBias = Math.max(floorBias, this.liveDiffBias - (this.mercyActive ? 0.09 : 0.05));
+        if (this.powerPressure > 0) this.powerPressure = Math.max(0, this.powerPressure - 1);
         let bestCol = -1, bestIdx = -1, bestScore = 0;
         for (let c = 0; c < NUM_COLUMNS; c++) {
           const col = this.columns[c];

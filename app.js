@@ -48,6 +48,11 @@
     btnOpenMap: document.getElementById('btnOpenMap'),
     btnMapHome: document.getElementById('btnMapHome'),
     btnBackToHome: document.getElementById('btnBackToHome'),
+    homeChapterPill: document.getElementById('homeChapterPill'),
+    homePct: document.getElementById('homePct'),
+    tagDailyBonus: document.getElementById('tagDailyBonus'),
+    tagDailyStage: document.getElementById('tagDailyStage'),
+    mapChestDot: document.getElementById('mapChestDot'),
     homeRecords: document.getElementById('homeRecords'),
     subDailyBonus: document.getElementById('subDailyBonus'),
     subDailyStage: document.getElementById('subDailyStage'),
@@ -161,7 +166,7 @@
   ];
 
   const BADGE_DEFS = [
-    { id: 'first_win', icon: '🎯', title: 'First Loop', desc: 'Clear Stage 1' },
+    { id: 'first_win', icon: '🎯', title: 'First Loop', desc: 'Clear your first stage' },
     { id: 'combo_king', icon: '🔥', title: 'Combo King', desc: 'Hit an 8+ combo streak' },
     { id: 'pure_skill', icon: '✨', title: 'Pure Skill', desc: 'Win a stage with 0 power-ups & 0 revives' },
     { id: 'star_collector', icon: '⭐', title: 'Star Seeker', desc: 'Collect 30 total stars' },
@@ -219,6 +224,7 @@
 
   const isPlainObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   const clampInt = (v, min, max, fallback) => {
+    if (v === null || v === '' || typeof v === 'boolean') return fallback;
     const n = Number(v);
     if (!Number.isFinite(n)) return fallback;
     return Math.max(min, Math.min(max, Math.floor(n)));
@@ -390,17 +396,18 @@
     checkAndUnlockBadges({});
     const unlockedBadges = BADGE_DEFS.filter((b) => state.badges[b.id]).length;
     if (el.subBadges) el.subBadges.textContent = `${unlockedBadges} / ${BADGE_DEFS.length} Earned`;
-    if (el.homeRecords) el.homeRecords.textContent = `🔥 ${state.bestCombo} • 🏁 ${state.totalCleared}`;
-    const elHomeCh = document.getElementById('homeChapterPill');
-    if (elHomeCh) elHomeCh.textContent = `Chapter ${Math.floor((Math.min(Levels.MAX_LEVELS, state.unlockedLevel) - 1) / Levels.CHAPTER_SIZE) + 1}`;
+    if (el.homeRecords) el.homeRecords.textContent = `Combo ${state.bestCombo} • Clears ${state.totalCleared}`;
+    if (el.homeChapterPill) el.homeChapterPill.textContent = `Chapter ${Math.floor((Math.min(Levels.MAX_LEVELS, state.unlockedLevel) - 1) / Levels.CHAPTER_SIZE) + 1}`;
     // Next-Theme Star Milestone Progress Bar (declared before reading nextTh!)
     const nextTh = THEME_DEFS.find((t) => totalStarsNow < t.reqStars);
-    const elHomePct = document.getElementById('homePct');
-    if (elHomePct) elHomePct.textContent = nextTh ? `${Math.min(100, Math.round((totalStarsNow / nextTh.reqStars) * 100))}%` : 'MAX';
-    const elGiftTag = document.getElementById('tagDailyBonus');
-    if (elGiftTag) elGiftTag.hidden = !dailyReady;
-    const elStageTag = document.getElementById('tagDailyStage');
-    if (elStageTag) elStageTag.hidden = dsDone;
+    if (el.homePct) el.homePct.textContent = nextTh ? `${Math.min(100, Math.round((totalStarsNow / nextTh.reqStars) * 100))}%` : 'MAX';
+    if (el.tagDailyBonus) el.tagDailyBonus.hidden = !dailyReady;
+    if (el.tagDailyStage) el.tagDailyStage.hidden = dsDone;
+    if (el.mapChestDot) {
+      let anyChest = false;
+      for (let ch = 0; ch < 5; ch++) if (isChapterComplete(ch) && !state.claimedChapters[ch]) { anyChest = true; break; }
+      el.mapChestDot.hidden = !anyChest;
+    }
     if (el.btnHomePlay) el.btnHomePlay.textContent = `▶ Play Stage ${Math.min(Levels.MAX_LEVELS, state.unlockedLevel)}`;
 
     if (nextTh) {
@@ -413,6 +420,7 @@
 
     const anyOn = state.sfx || state.music;
     el.btnMute.setAttribute('aria-pressed', String(!anyOn));
+    el.btnMute.setAttribute('aria-label', anyOn ? 'Mute audio' : 'Unmute audio');
     el.btnMute.setAttribute('title', anyOn ? 'Sound ON (click to Mute)' : 'MUTED (click to Unmute)');
     el.iconSoundOn.toggleAttribute('hidden', !anyOn);
     el.iconSoundOff.toggleAttribute('hidden', anyOn);
@@ -425,7 +433,7 @@
     // Real Star progress counter (out of 300 total stars across 100 stages!)
     const totalStars = Object.values(state.stars).reduce((s, v) => s + (Number(v) || 0), 0);
     el.starTotalPill.textContent = `★ ${totalStars} / ${Levels.MAX_LEVELS * 3}`;
-    el.bestStats.textContent = `Best Streak: ${state.bestCombo} • Total Cleared: ${state.totalCleared}`;
+    el.bestStats.textContent = `Best Combo: ${state.bestCombo} • Total Cleared: ${state.totalCleared}`;
 
     for (const [k, badge] of [
       ['magnet', el.badgeMagnet],
@@ -462,15 +470,27 @@
       pill.type = 'button';
       pill.role = 'tab';
       const locked = ch > unlockedCh;
+      const hasChest = isChapterComplete(ch) && !state.claimedChapters[ch];
       pill.disabled = locked;
-      pill.className = `chapter-pill${ch === state.activeChapter ? ' active' : ''}`;
-      pill.textContent = locked ? `🔒 ${a}–${b}` : `${a}–${b}`;
+      pill.className = `chapter-pill${ch === state.activeChapter ? ' active' : ''}${hasChest ? ' has-chest' : ''}`;
+      pill.textContent = locked ? `🔒 ${a}–${b}` : hasChest ? `🎁 ${a}–${b}` : `${a}–${b}`;
       pill.setAttribute('aria-selected', String(ch === state.activeChapter));
+      pill.setAttribute('aria-controls', 'mapScroll');
       if (!locked) {
         pill.addEventListener('click', () => {
           state.activeChapter = ch;
           syncHud();
           renderMap();
+        });
+        pill.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+          const dir = ev.key === 'ArrowRight' ? 1 : -1;
+          const next = ch + dir;
+          if (next >= 0 && next <= unlockedCh) {
+            state.activeChapter = next;
+            syncHud(); renderMap();
+            el.chapterStrip.children[next]?.focus();
+          }
         });
       }
       el.chapterStrip.appendChild(pill);
@@ -684,6 +704,32 @@
     return { stars: 1, hint: 'Stage Cleared! Retry with fewer boosters for more stars.' };
   }
 
+  function renderStarsHtml(earned) {
+    return `<span class="sr-only">${earned} of 3 stars</span><span aria-hidden="true">${'★'.repeat(earned)}${'<span class="star-empty">☆</span>'.repeat(3 - earned)}</span>`;
+  }
+
+  function startDailyStage(dateKey) {
+    if (winTimer) { clearTimeout(winTimer); winTimer = null; }
+    const key = dateKey || todayKey();
+    const data = Levels.getDailyChallengeData(key);
+    el.homeView.hidden = true;
+    el.mapView.hidden = true;
+    el.playView.hidden = false;
+    acc = 0;
+    engine.loadLevel(0, null, 0, data);
+    renderer.resize();
+    syncHud();
+    sdk.gameplayStart();
+  }
+
+  function restartCurrentStage() {
+    if (!el.playView.hidden && engine.isDaily) {
+      startDailyStage(engine.dailyDate || todayKey());
+    } else {
+      startStage(el.playView.hidden ? state.unlockedLevel : engine.levelNum);
+    }
+  }
+
   function handleWin(lvl, maxCombo) {
     sdk.gameplayStop();
     audio.playWin();
@@ -693,10 +739,10 @@
     let isPb = false;
 
     if (engine.isDaily) {
-      const today = todayKey();
-      const firstToday = state.dailyStageDone !== today;
+      const runDate = engine.dailyDate || todayKey();
+      const firstToday = state.dailyStageDone !== runDate;
       if (firstToday) {
-        state.dailyStageDone = today;
+        state.dailyStageDone = runDate;
         reward = 120;
         state.boosters.vacuum = (state.boosters.vacuum || 0) + 1;
       } else {
@@ -707,7 +753,7 @@
       state.totalCleared++;
       checkAndUnlockBadges({ won: true, maxCombo: maxCombo || 0, boostersUsed: engine.boostersUsed, revivesUsed: engine.revivesUsed });
       persist(); syncHud();
-      el.winStars.textContent = '★'.repeat(earned) + '☆'.repeat(3 - earned);
+      el.winStars.innerHTML = renderStarsHtml(earned);
       el.winSub.textContent = firstToday ? 'Daily Challenge Complete!' : 'Daily Replay Complete!';
       el.winPb.hidden = !firstToday;
       el.winPb.textContent = '🎁 +1 Vacuum Bonus!';
@@ -717,6 +763,14 @@
       el.btnNextLevel.textContent = 'Back to Map';
     } else {
       const prev = state.stars[lvl] || 0;
+      const isFirstClear = prev === 0;
+      if (isFirstClear) {
+        reward = STAR_REWARDS[earned] || 30;
+      } else if (earned > prev) {
+        reward = Math.max(20, (STAR_REWARDS[earned] || 30) - (STAR_REWARDS[prev] || 0));
+      } else {
+        reward = 20; // Fair modest replay bonus (no infinite Stage 1 +80 farming!)
+      }
       state.stars[lvl] = Math.max(prev, earned);
       if (lvl >= state.unlockedLevel && lvl < Levels.MAX_LEVELS) state.unlockedLevel = lvl + 1;
       const prevBest = state.bestTimes[lvl];
@@ -726,26 +780,28 @@
       }
       state.coins += reward;
       state.bestCombo = Math.max(state.bestCombo, maxCombo || 0);
-      state.totalCleared++;
-      // Silently update invisible Adaptive AI profile
-      state.profile = Levels.updatePlayerProfile(state.profile, {
-        levelNum: lvl,
-        won: true,
-        boostersUsed: engine.boostersUsed,
-        revivesUsed: engine.revivesUsed,
-        peakBeltRatio: engine.peakBeltRatio,
-        maxCombo: maxCombo || 0,
-        avgTapInterval: engine.avgTapInterval
-      });
+      if (isFirstClear) {
+        state.totalCleared++;
+        // Silently update invisible Adaptive AI profile only on first clear (prevents replay inflation!)
+        state.profile = Levels.updatePlayerProfile(state.profile, {
+          levelNum: lvl,
+          won: true,
+          boostersUsed: engine.boostersUsed,
+          revivesUsed: engine.revivesUsed,
+          peakBeltRatio: engine.peakBeltRatio,
+          maxCombo: maxCombo || 0,
+          avgTapInterval: engine.avgTapInterval
+        });
+      }
       checkAndUnlockBadges({ won: true, maxCombo: maxCombo || 0, boostersUsed: engine.boostersUsed, revivesUsed: engine.revivesUsed });
       persist();
       syncHud();
-      if (lvl % 5 === 0) sdk.happytime();
+      if (isFirstClear && lvl % 5 === 0) sdk.happytime();
 
-      el.winStars.textContent = '★'.repeat(earned) + '☆'.repeat(3 - earned);
+      el.winStars.innerHTML = renderStarsHtml(earned);
       el.winPb.hidden = !isPb;
       el.winPb.textContent = '⚡ New Personal Best!';
-      el.winStarHint.textContent = hint;
+      el.winStarHint.textContent = isFirstClear || earned > prev ? hint : `Replay bonus (+${reward} ◆) — beat your record!`;
       el.winRecords.textContent = `Time: ${clearSec.toFixed(1)}s${state.bestTimes[lvl] ? ` (Best: ${state.bestTimes[lvl].toFixed(1)}s)` : ''} • Combo: ${maxCombo || 0}`;
       if (lvl >= Levels.MAX_LEVELS) {
         el.winSub.textContent = 'All 100 Stages Mastered!';
@@ -772,18 +828,20 @@
   function handleFail() {
     sdk.gameplayStop();
     audio.playFail();
-    // Silently record retry count for this stage (10+ activates invisible mercy!)
-    state.levelRetries[engine.levelNum] = (state.levelRetries[engine.levelNum] || 0) + 1;
-    state.profile = Levels.updatePlayerProfile(state.profile, {
-      levelNum: engine.levelNum,
-      won: false,
-      boostersUsed: engine.boostersUsed,
-      revivesUsed: engine.revivesUsed,
-      peakBeltRatio: 1.0,
-      maxCombo: engine.maxCombo,
-      avgTapInterval: engine.avgTapInterval
-    });
-    persist();
+    if (!engine.isDaily) {
+      // Silently record retry count for this stage (10+ activates invisible mercy!)
+      state.levelRetries[engine.levelNum] = (state.levelRetries[engine.levelNum] || 0) + 1;
+      state.profile = Levels.updatePlayerProfile(state.profile, {
+        levelNum: engine.levelNum,
+        won: false,
+        boostersUsed: engine.boostersUsed,
+        revivesUsed: engine.revivesUsed,
+        peakBeltRatio: 1.0,
+        maxCombo: engine.maxCombo,
+        avgTapInterval: engine.avgTapInterval
+      });
+      persist();
+    }
     syncHud();
     const usedCount = engine.revivesUsed || 0;
     const savesLeft = Math.max(0, MAX_REVIVES_PER_RUN - usedCount);
@@ -801,14 +859,18 @@
       el.reviveDesc.textContent = 'Retry free or replay an earlier stage to earn more ◆ Tokens!';
     }
     announce('Belt full! Buy a revive with tokens or retry stage.');
-    if (!el.dlgRevive.open) el.dlgRevive.showModal();
+    if (!el.dlgRevive.open) {
+      el.dlgRevive.showModal();
+      (canAfford ? el.btnRevive : el.btnRetryFromFail).focus();
+    }
   }
 
+  const boosterPulseTimers = {};
   function tryBooster(type) {
     audio.unlock();
     if (engine.status !== 'playing' || engine.paused) return;
     const have = state.boosters[type] || 0;
-    if (have <= 0 && state.coins < BOOSTER_COST) { audio.playLocked(); return; }
+    if (have <= 0 && state.coins < BOOSTER_COST) { audio.playLocked(); showToastPill(`Need ◆ ${BOOSTER_COST} Tokens`, true); return; }
 
     let used = false;
     if (type === 'magnet') used = engine.useMagnet();
@@ -817,15 +879,16 @@
     else if (type === 'vacuum') used = engine.useVacuum();
     else if (type === 'hammer') used = engine.useHammer();
 
-    if (!used) { audio.playLocked(); return; }
-    // Tactile visual pop pulse on the exact power button pressed!
+    if (!used) { audio.playLocked(); showToastPill('Nothing to boost right now', true); return; }
+    // Tactile visual pop pulse on the exact power button pressed (timer-safe on rapid taps!)
     const btnMap = { magnet: el.btnMagnet, shuffle: el.btnShuffle, wand: el.btnWand, vacuum: el.btnVacuum, hammer: el.btnHammer };
     const bEl = btnMap[type];
     if (bEl) {
+      if (boosterPulseTimers[type]) clearTimeout(boosterPulseTimers[type]);
       bEl.classList.remove('activated');
       void bEl.offsetWidth;
       bEl.classList.add('activated');
-      setTimeout(() => bEl.classList.remove('activated'), 460);
+      boosterPulseTimers[type] = setTimeout(() => { bEl.classList.remove('activated'); boosterPulseTimers[type] = null; }, 460);
     }
     if (have > 0) state.boosters[type] = have - 1;
     else state.coins -= BOOSTER_COST;
@@ -838,13 +901,16 @@
     startStage(DEV_UNLOCK_ALL ? (state.activeChapter * Levels.CHAPTER_SIZE + 1) : Math.min(Levels.MAX_LEVELS, state.unlockedLevel));
   });
   let audioToastTimer = null;
-  function showAudioToast(isOn) {
+  function showToastPill(text, isWarn = false) {
     if (!el.audioToast) return;
-    el.audioToast.textContent = isOn ? '🔊 Sound ON' : '🔇 Muted';
-    el.audioToast.classList.toggle('muted', !isOn);
+    el.audioToast.textContent = text;
+    el.audioToast.classList.toggle('muted', isWarn);
     el.audioToast.hidden = false;
     if (audioToastTimer) clearTimeout(audioToastTimer);
     audioToastTimer = setTimeout(() => { el.audioToast.hidden = true; audioToastTimer = null; }, 1200);
+  }
+  function showAudioToast(isOn) {
+    showToastPill(isOn ? '🔊 Sound ON' : '🔇 Muted', !isOn);
   }
   el.btnMute.addEventListener('click', () => {
     const anyOn = state.sfx || state.music;
@@ -868,18 +934,24 @@
   });
   el.btnSettingsClose.addEventListener('click', () => el.dlgSettings.close());
   el.dlgSettings.addEventListener('close', () => {
-    if (!el.playView.hidden && engine.status === 'playing') { engine.paused = false; sdk.gameplayStart(); }
+    if (el.playView.hidden) return;
+    if (engine.status === 'playing' && !el.dlgTip.open) {
+      engine.paused = false;
+      sdk.gameplayStart();
+    } else if (engine.status === 'win' && !el.dlgWin.open && !winTimer) {
+      el.dlgWin.showModal();
+    }
   });
 
   el.toggleSfx.addEventListener('click', () => { audio.unlock(); state.sfx = !state.sfx; audio.setSfx(state.sfx); if (state.sfx) audio.playClick(); persist(); syncHud(); });
   el.toggleMusic.addEventListener('click', () => { audio.unlock(); state.music = !state.music; audio.setMusic(state.music); persist(); syncHud(); });
   el.btnRestartLevel.addEventListener('click', () => {
     el.dlgSettings.close();
-    if (!el.playView.hidden && engine.status === 'playing' && engine.taps >= 3) {
+    if (!el.playView.hidden && !engine.isDaily && engine.status === 'playing' && engine.taps >= 3) {
       state.levelRetries[engine.levelNum] = (state.levelRetries[engine.levelNum] || 0) + 1;
       persist();
     }
-    startStage(el.playView.hidden ? state.unlockedLevel : engine.levelNum);
+    restartCurrentStage();
   });
   el.btnBackToMap.addEventListener('click', () => { el.dlgSettings.close(); showMap(); });
   el.btnTipClose.addEventListener('click', () => el.dlgTip.close());
@@ -935,16 +1007,7 @@
   });
   el.btnDailyStage.addEventListener('click', () => {
     audio.unlock(); audio.playClick();
-    if (winTimer) { clearTimeout(winTimer); winTimer = null; }
-    const data = Levels.getDailyChallengeData(todayKey());
-    el.homeView.hidden = true;
-    el.mapView.hidden = true;
-    el.playView.hidden = false;
-    acc = 0;
-    engine.loadLevel(0, null, 0, data);
-    renderer.resize();
-    syncHud();
-    sdk.gameplayStart();
+    startDailyStage(todayKey());
   });
 
   // Themes Gallery Modal
@@ -1021,8 +1084,8 @@
     engine.revive();
     sdk.gameplayStart();
   });
-  el.btnReviveClose.addEventListener('click', () => { el.dlgRevive.close(); startStage(engine.levelNum); });
-  el.btnRetryFromFail.addEventListener('click', () => { el.dlgRevive.close(); startStage(engine.levelNum); });
+  el.btnReviveClose.addEventListener('click', () => { el.dlgRevive.close(); restartCurrentStage(); });
+  el.btnRetryFromFail.addEventListener('click', () => { el.dlgRevive.close(); restartCurrentStage(); });
 
   el.btnMagnet.addEventListener('click', () => tryBooster('magnet'));
   el.btnShuffle.addEventListener('click', () => tryBooster('shuffle'));
@@ -1041,11 +1104,11 @@
     else if (e.key === '4') tryBooster('vacuum');
     else if (e.key === '5') tryBooster('hammer');
     else if (e.key.toLowerCase() === 'r') {
-      if (engine.status === 'playing' && engine.taps >= 3) {
+      if (!engine.isDaily && engine.status === 'playing' && engine.taps >= 3) {
         state.levelRetries[engine.levelNum] = (state.levelRetries[engine.levelNum] || 0) + 1;
         persist();
       }
-      startStage(engine.levelNum);
+      restartCurrentStage();
     }
   });
 
@@ -1091,7 +1154,7 @@
   (async function boot() {
     // Synchronously hydrate localStorage BEFORE first render so saves are NEVER clobbered & ?level=N works!
     try {
-      const localRaw = localStorage.getItem('orb_foundry_save_v2');
+      const localRaw = localStorage.getItem(window.OrbFoundrySDK.SAVE_KEY);
       if (localRaw) hydrateSave(JSON.parse(localRaw));
     } catch {}
     audio.setSfx(state.sfx);

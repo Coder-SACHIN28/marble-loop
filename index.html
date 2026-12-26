@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=21">
+  <link rel="stylesheet" href="./styles.css?v=22">
   <!-- CrazyGames HTML5 SDK v3 (Basic Launch: lifecycle + cloud save only, zero ads) -->
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
 </head>
@@ -34,7 +34,7 @@
             <span class="coin-dot" aria-hidden="true">◆</span>
             <span id="coinCount">240</span>
           </div>
-          <button type="button" class="icon-btn" id="btnMute" aria-label="Toggle audio" aria-pressed="false" title="Sound ON">
+          <button type="button" class="icon-btn" id="btnMute" aria-label="Mute audio" aria-pressed="false" title="Sound ON">
             <svg id="iconSoundOn" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 9v6h4l5 5V4L7 9H3Z"/>
               <path d="M15.5 8.5a5 5 0 0 1 0 7M18.3 5.7a9 9 0 0 1 0 12.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
@@ -51,8 +51,9 @@
       <!-- Dedicated Home Hub View (All 5 Ethical Retention Features at a Glance!) -->
       <section class="home-view" id="homeView" aria-label="Marble Loop Home">
         <div class="home-brand">
-          <h1 class="brand-logo" aria-label="Marble Loop">
-            <svg class="logo-svg" viewBox="0 0 380 124" role="img" aria-label="Marble Loop">
+          <h1 class="brand-logo">
+            <span class="sr-only">Marble Loop</span>
+            <svg class="logo-svg" viewBox="0 0 380 124" aria-hidden="true">
               <defs>
                 <linearGradient id="mlTrack" x1="0" y1="0" x2="1" y2="0">
                   <stop offset="0%" stop-color="#38f2c8"/>
@@ -97,9 +98,9 @@
           <!-- Feature 5: Star Milestone & Personal Records Card -->
           <div class="hub-progress-card">
             <div class="hub-progress-top">
-              <span class="star-total-pill" id="starTotalPill" aria-label="Total stars earned">★ 0 / 300</span>
+              <span class="star-total-pill" id="starTotalPill">★ 0 / 300</span>
               <span class="home-chapter-pill" id="homeChapterPill">Chapter 1</span>
-              <span class="hub-records" id="homeRecords">🔥 0 • 🏁 0</span>
+              <span class="hub-records" id="homeRecords" title="Best combo and total clears">Combo 0 • Clears 0</span>
             </div>
             <div class="milestone-wrap home-milestone">
               <div class="milestone-row-head">
@@ -142,7 +143,7 @@
 
         <div class="home-footer">
           <button type="button" class="cta-play" id="btnHomePlay">Play Stage 1</button>
-          <button type="button" class="btn-secondary home-map-btn" id="btnOpenMap">🗺️ Stage Map (100 Stages)</button>
+          <button type="button" class="btn-secondary home-map-btn" id="btnOpenMap">🗺️ Stage Map (100 Stages)<span class="map-chest-dot" id="mapChestDot" hidden aria-label="Unclaimed chapter chest"></span></button>
         </div>
       </section>
 
@@ -252,7 +253,7 @@
   <dialog id="dlgSettings" aria-labelledby="settingsTitle">
     <div class="dlg-card">
       <div class="dlg-header">
-        <h1 id="settingsTitle">Settings</h1>
+        <h2 id="settingsTitle">Settings</h2>
         <button type="button" class="dlg-close" id="btnSettingsClose" aria-label="Close settings">✕</button>
       </div>
       <div class="dlg-body settings-list">
@@ -270,8 +271,8 @@
           <button type="button" class="btn-secondary" id="btnRestartLevel" autofocus>↻ Restart</button>
           <button type="button" class="btn-secondary" id="btnBackToMap">🗺 Stage Map</button>
         </div>
-        <button type="button" class="btn-secondary btn-wide" id="btnBackToHome" style="align-self:center">⌂ Home</button>
-        <div class="score-footer" id="bestStats">Best Streak: 0 • Total Cleared: 0</div>
+        <button type="button" class="btn-secondary btn-wide settings-home-btn" id="btnBackToHome">⌂ Home</button>
+        <div class="score-footer" id="bestStats">Best Combo: 0 • Total Cleared: 0</div>
       </div>
     </div>
   </dialog>
@@ -280,7 +281,7 @@
   <dialog id="dlgTip" aria-labelledby="tipTitle">
     <div class="dlg-card">
       <div class="dlg-header">
-        <h1 id="tipTitle">Slide Gate</h1>
+        <h2 id="tipTitle">Slide Gate</h2>
         <button type="button" class="dlg-close" id="btnTipClose" aria-label="Close tip">✕</button>
       </div>
       <div class="dlg-body tip-body">
@@ -293,12 +294,12 @@
 
   <!-- Victory Modal -->
   <dialog id="dlgWin" aria-labelledby="winTitle" closedby="none">
-    <div class="dlg-card dlg-win-card">
+    <div class="dlg-card">
       <div class="win-ribbon">
-        <h1 id="winTitle">STAGE CLEAR!</h1>
+        <h2 id="winTitle">Stage Clear!</h2>
       </div>
       <div class="dlg-body win-body">
-        <div class="win-stars" id="winStars" aria-label="Stars earned">★★★</div>
+        <div class="win-stars" id="winStars"><span class="sr-only">3 of 3 stars</span><span aria-hidden="true">★★★</span></div>
         <p class="win-sub" id="winSub">Stage 1 Complete</p>
         <p class="win-pb" id="winPb" hidden>⚡ New Personal Best!</p>
         <p class="win-hint" id="winStarHint">Master Clear!</p>
@@ -314,7 +315,7 @@
   <dialog id="dlgRevive" aria-labelledby="reviveTitle" closedby="none">
     <div class="dlg-card">
       <div class="dlg-header">
-        <h1 id="reviveTitle">Belt Full!</h1>
+        <h2 id="reviveTitle">Belt Full!</h2>
         <button type="button" class="dlg-close" id="btnReviveClose" aria-label="Restart stage">✕</button>
       </div>
       <div class="dlg-body tip-body">
@@ -325,7 +326,7 @@
           </svg>
         </div>
         <p class="tip-desc" id="reviveDesc">Use 60 ◆ Tokens to clear the belt &amp; continue, or retry for free!</p>
-        <button type="button" class="cta-play btn-compact" id="btnRevive" autofocus>Save Belt (◆ 60)</button>
+        <button type="button" class="cta-play btn-compact" id="btnRevive">Save Belt (◆ 60)</button>
         <button type="button" class="btn-secondary btn-wide" id="btnRetryFromFail">Retry Stage</button>
       </div>
     </div>
@@ -335,7 +336,7 @@
   <dialog id="dlgThemes" aria-labelledby="themesTitle">
     <div class="dlg-card">
       <div class="dlg-header">
-        <h1 id="themesTitle">🎨 Themes</h1>
+        <h2 id="themesTitle">🎨 Themes</h2>
         <button type="button" class="dlg-close" id="btnThemesClose" aria-label="Close themes">✕</button>
       </div>
       <div class="dlg-body theme-grid" id="themeGrid"></div>
@@ -346,7 +347,7 @@
   <dialog id="dlgBadges" aria-labelledby="badgesTitle">
     <div class="dlg-card">
       <div class="dlg-header">
-        <h1 id="badgesTitle">🏆 Badges</h1>
+        <h2 id="badgesTitle">🏆 Badges</h2>
         <button type="button" class="dlg-close" id="btnBadgesClose" aria-label="Close badges">✕</button>
       </div>
       <div class="dlg-body badge-list" id="badgeList"></div>
@@ -357,7 +358,7 @@
   <dialog id="dlgReward" aria-labelledby="rewardTitle">
     <div class="dlg-card">
       <div class="win-ribbon">
-        <h1 id="rewardTitle">🎁 BONUS!</h1>
+        <h2 id="rewardTitle">🎁 Bonus!</h2>
       </div>
       <div class="dlg-body win-body">
         <div class="reward-big-icon" id="rewardIcon" aria-hidden="true">🎁</div>
@@ -368,11 +369,11 @@
     </div>
   </dialog>
 
-  <script src="./sdk.js?v=21"></script>
-  <script src="./audio.js?v=21"></script>
-  <script src="./levels.js?v=21"></script>
-  <script src="./engine.js?v=21"></script>
-  <script src="./renderer.js?v=21"></script>
-  <script src="./app.js?v=21"></script>
+  <script src="./sdk.js?v=22"></script>
+  <script src="./audio.js?v=22"></script>
+  <script src="./levels.js?v=22"></script>
+  <script src="./engine.js?v=22"></script>
+  <script src="./renderer.js?v=22"></script>
+  <script src="./app.js?v=22"></script>
 </body>
 </html>

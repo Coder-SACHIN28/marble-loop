@@ -44,11 +44,15 @@
         sp: 0.4 + (i % 4) * 0.18,
         ph: i * 1.1
       }));
-      // Preload optional glossy 3D Combo_*.png sprites in local dev (falls back cleanly to styled canvas text online)
+      // Preload optional glossy 3D Combo_*.png sprites only on explicit ?rea=1 opt-in (0 404s on clean clones & GitHub Pages!)
       this.comboImgs = {};
-      const host = root.location?.hostname || '';
-      const hasLocalAssets = root.location?.protocol?.startsWith('http') && (/^(localhost|127\.0\.0\.1)$/.test(host) || host.includes('ngrok'));
-      if (hasLocalAssets) {
+      const optInRea = (() => {
+        try {
+          if (new URLSearchParams(root.location?.search || '').get('rea') === '1') return true;
+          return root.localStorage?.getItem('ml_rea') === '1';
+        } catch { return false; }
+      })();
+      if (optInRea && root.location?.protocol?.startsWith('http')) {
         for (const w of ['Nice', 'Great', 'Awesome', 'Amazing', 'Perfect']) {
           const img = new Image();
           img.src = `./assets_rea/sprites/Combo_${w}.png`;
@@ -192,11 +196,15 @@
 
       // Adrenaline clutch crimson pulse around the board when belt reaches 17+/20!
       const beltOcc = engine.getBeltOccupiedCount();
+      // Adrenaline clutch pulse around the board when belt reaches 17+/20 (inset so screenShake never clips!)
       if (beltOcc >= CONVEYOR_SLOTS - 3 && engine.status === 'playing') {
-        const pulse = 0.28 + 0.34 * (0.5 + 0.5 * Math.sin(engine.elapsed * 11));
-        roundRect(ctx, b.x - 3, b.y - 3, b.w + 6, b.h + 6, b.r + 3);
-        ctx.strokeStyle = `rgba(255, 68, 96, ${pulse.toFixed(3)})`;
-        ctx.lineWidth = 5;
+        const reduced = root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const pulse = reduced ? 0.55 : (0.34 + 0.36 * (0.5 + 0.5 * Math.sin(engine.elapsed * 11)));
+        roundRect(ctx, b.x + 2, b.y + 2, b.w - 4, b.h - 4, Math.max(8, b.r - 2));
+        ctx.strokeStyle = this.themeId === 'candy'
+          ? `rgba(255, 232, 77, ${pulse.toFixed(3)})`
+          : `rgba(255, 68, 96, ${pulse.toFixed(3)})`;
+        ctx.lineWidth = 4.5;
         ctx.stroke();
       }
       ctx.restore();
@@ -393,10 +401,13 @@
       ctx.fill();
       ctx.restore();
 
-      // Rim border
+      // Rim border (high-contrast rim on light Pearl/Yellow crates!)
+      const isLightColor = cell.color === 'W' || cell.color === 'Y';
       roundRect(ctx, -hw, -hw, s, s - 2, rad);
       ctx.lineWidth = cell.exposed ? (isHover ? 3 : 2.1) : 1.3;
-      ctx.strokeStyle = cell.exposed ? (isHover ? '#fffbe0' : 'rgba(255,255,255,0.82)') : 'rgba(255,255,255,0.34)';
+      ctx.strokeStyle = cell.exposed
+        ? (isHover ? '#fffbe0' : isLightColor ? col.rim : 'rgba(255,255,255,0.82)')
+        : (isLightColor ? col.rim : 'rgba(255,255,255,0.34)');
       ctx.stroke();
 
       if (flash > 0) {
@@ -539,7 +550,7 @@
       const bt = L.belt;
       const bx = bt.cx - bt.w / 2, by = bt.cy - bt.h / 2;
       const occ = engine.getBeltOccupiedCount();
-      const danger = occ >= CONVEYOR_SLOTS - 4;
+      const danger = occ >= CONVEYOR_SLOTS - 3; // unified 17+/20 danger threshold!
       const turbo = engine.speedMultiplier > 1.22;
 
       ctx.save();
@@ -561,8 +572,13 @@
       const mg = ctx.createLinearGradient(0, by, 0, by + bt.h);
       if (danger) {
         const pulse = Math.sin(engine.elapsed * 12) > 0;
-        mg.addColorStop(0, pulse ? '#ff8b9e' : th.beltTop);
-        mg.addColorStop(1, pulse ? '#d92647' : th.beltBot);
+        if (this.themeId === 'candy') {
+          mg.addColorStop(0, pulse ? '#ffe04d' : '#ff3d4d');
+          mg.addColorStop(1, pulse ? '#e67c00' : '#a80028');
+        } else {
+          mg.addColorStop(0, pulse ? '#ff8b9e' : th.beltTop);
+          mg.addColorStop(1, pulse ? '#d92647' : th.beltBot);
+        }
       } else {
         mg.addColorStop(0, th.beltTop);
         mg.addColorStop(0.5, th.beltMid);
@@ -631,7 +647,7 @@
         ctx.fillText(`⚡ ${engine.speedMultiplier.toFixed(1)}×`, bx + 35, by - 4);
       }
 
-      const capBg = occ >= CONVEYOR_SLOTS - 2 ? '#e62244' : occ >= CONVEYOR_SLOTS - 6 ? '#e08500' : '#2457b0';
+      const capBg = occ >= CONVEYOR_SLOTS - 3 ? '#e62244' : occ >= CONVEYOR_SLOTS - 5 ? '#e08500' : '#2457b0';
       roundRect(ctx, bx + bt.w - 52, by - 14, 48, 19, 9.5);
       ctx.fillStyle = capBg;
       ctx.fill();
@@ -725,7 +741,8 @@
       ctx.fillStyle = tg;
       ctx.fill();
       ctx.lineWidth = isFront ? 2.2 : 1.4;
-      ctx.strokeStyle = isFront ? 'rgba(255,255,255,0.84)' : 'rgba(255,255,255,0.34)';
+      const isLightTray = tray.color === 'W' || tray.color === 'Y';
+      ctx.strokeStyle = isFront ? (isLightTray ? col.rim : 'rgba(255,255,255,0.84)') : (isLightTray ? col.rim : 'rgba(255,255,255,0.34)');
       ctx.stroke();
 
       if (isFront) {
@@ -860,6 +877,11 @@
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = g;
       ctx.fill();
+      if (col.rim) {
+        ctx.lineWidth = Math.max(1.0, r * (col.id === 'W' ? 0.16 : 0.08));
+        ctx.strokeStyle = col.id === 'W' ? col.rim : 'rgba(0,0,0,0.16)';
+        ctx.stroke();
+      }
 
       // Delicate rotating glass caustic glint so rolling motion feels tangible!
       if (spinAngle !== null && r >= 8.5) {
@@ -940,9 +962,9 @@
           const dw = dh * (img.naturalWidth / img.naturalHeight);
           ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
         } else {
-          ctx.font = `900 ${txt.size || 28}px "Fredoka", "Nunito", sans-serif`;
+          ctx.font = `700 ${Math.min(26, txt.size || 24)}px "Fredoka", "Plus Jakarta Sans", sans-serif`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
+          ctx.lineWidth = 4.5; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
           ctx.strokeText(txt.text, 0, 0);
           ctx.fillStyle = txt.color;
           ctx.fillText(txt.text, 0, 0);

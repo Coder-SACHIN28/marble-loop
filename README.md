@@ -47,7 +47,7 @@
 
 <img src="./docs/media/gameplay-demo.gif" width="320" alt="Marble Loop Real Gameplay Demo GIF" />
 
-<p><sub>Real captured gameplay on <b>Stage 9</b> — popping crates, cascading gravity shifts, bouncing marbles, Turbo belt rush, <b>Cryo-Freeze</b> & <b>Hammer</b>! • <a href="./docs/media/gameplay-demo.mp4">Download / View Full MP4 Demo</a></sub></p>
+<p><sub>Real captured gameplay on <b>Stage 9</b> — popping crates, cascading gravity shifts, bouncing marbles, Turbo belt rush & <b>Hammer</b>! • <a href="./docs/media/gameplay-demo.mp4">Download / View Full MP4 Demo</a></sub></p>
 
 </div>
 
@@ -69,9 +69,9 @@
       <sub>Zero spoilers — colors & counts stay hidden</sub>
     </td>
     <td align="center" width="33%">
-      <img src="./docs/media/gameplay-freeze.png" width="100%" alt="Marble Loop Cryo-Freeze and 5 Powers" /><br/>
-      <b>❄️ Cryo-Freeze & Gravity Shift</b><br/>
-      <sub>Icy 0.35× slow-mo + 5-power dock</sub>
+      <img src="./docs/media/gameplay-freeze.png" width="100%" alt="Marble Loop 5 Power-Ups and Gravity Shift" /><br/>
+      <b>⚡ 5 Power-Ups & Gravity Shift</b><br/>
+      <sub>Magnet, Shuffle, Surge, Vacuum & Hammer dock</sub>
     </td>
   </tr>
 </table>
@@ -85,7 +85,8 @@
 - **⬇️ Real Column Gravity Cascades:** Clearing bottom crates triggers bouncy gravity drops (`1650 px/s²`) with landing squash-and-stretch while top dispenser caves drop fresh waves from above.
 - **⚙️ 2-Substep Physics & Rolling Glass Marbles:** Fast bursts never tunnel through sloped walls. Every marble features **damped harmonic spring squash-and-stretch**, **impact ripples**, and **rolling angular spin** across both the funnel and the belt.
 - **🗺️ 100 Stages (5 Chapters × 20):** Stages 1–25 are hand-crafted; Stages 26–100 are deterministically generated and verified mathematically for **0 deadlocks & exact 3× tray parity**.
-- **⭐ Zero-Ad Token Economy & 1–3 Stars:** Earn **`★` (+30 ◆)**, **`★★` (+50 ◆)**, or **`★★★` (+80 ◆)** per clear. Spend tokens on power-ups (`◆ 40`) or Save Belt revives (`◆ 60`), with free retries anytime.
+- **🏠 Modern Home Hub & Fair Rewards:** Zero-guilt **Daily Gift** (never resets if you miss a day), fresh **Daily Stage** (`+120 ◆ + 1 Vacuum`), **5 Unlockable Themes** (`Royal Blue`, `Candy Pop`, `Ocean Crystal`, `Neon Glow`, `Royal Gold` unlocked by stars), **Chapter Milestone Chests** (`+150 ◆ + 1 every power`), and **6 Achievement Badges**.
+- **⭐ Zero-Ad Token Economy & 1–3 Stars:** Earn **`★` (+30 ◆)**, **`★★` (+50 ◆)**, or **`★★★` (+80 ◆)** on first clear (plus **`+20 ◆`** replay bonus). Spend tokens on power-ups (`◆ 40`) or **Save Belt revives** (`◆ 60` then `◆ 120`, capped at 2 saves per run), with free retries anytime.
 - **🔊 Procedural Web Audio Synth:** Crisp marimba/glass-marble sound effects and gentle ambient chimes built straight into the browser — zero broken audio links!
 
 ---
@@ -130,7 +131,7 @@ marble-loop/
 ├── styles.css          # Royal blue, gold & mint theme + responsive 5-power dock
 ├── levels.js           # Palette12, 25 hand-crafted + 75 procedural stages & gravity solver
 ├── engine.js           # 60 Hz fixed-step physics, 2-substep funnel, gravity cascade & powers
-├── renderer.js         # 2D Canvas renderer (rolling marbles, belt gears, cryo FX, particles)
+├── renderer.js         # 2D Canvas renderer (rolling marbles, belt gears, power FX, particles)
 ├── audio.js            # Built-in Web Audio API synth + optional local MP3 loader
 ├── app.js              # State controller, drag-scroll stage map, 1–3 star rewards
 ├── sdk.js              # Lifecycle & localStorage persistence adapter

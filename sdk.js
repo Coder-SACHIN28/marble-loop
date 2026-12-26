@@ -71,5 +71,6 @@
     }
   }
 
+  CrazyGamesAdapter.SAVE_KEY = SAVE_KEY;
   root.OrbFoundrySDK = CrazyGamesAdapter;
 })(window);

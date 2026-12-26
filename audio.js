@@ -61,13 +61,17 @@
       }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       this._syncMasterGain();
-      const host = root.location?.hostname || '';
-      const hasLocalAssets = root.location?.protocol?.startsWith('http') && (/^(localhost|127\.0\.0\.1)$/.test(host) || host.includes('ngrok'));
-      if (!this.loadedStarted && hasLocalAssets) {
+      const optInRea = (() => {
+        try {
+          if (new URLSearchParams(root.location?.search || '').get('rea') === '1') return true;
+          return root.localStorage?.getItem('ml_rea') === '1';
+        } catch { return false; }
+      })();
+      if (!this.loadedStarted && optInRea && root.location?.protocol?.startsWith('http')) {
         this.loadedStarted = true;
         this._preloadSamples();
       }
-      if (this.musicOn && !this.bgmTimer) this.startMusic();
+      if (this.musicOn && !this.adMuted && !this.bgmTimer) this.startMusic();
     }
 
     _preloadSamples() {
@@ -105,6 +109,10 @@
           try { s.stop(0); } catch {}
         }
         this.activeSources.clear();
+        for (const o of this.activeSfxOscs) {
+          try { o.stop(0); } catch {}
+        }
+        this.activeSfxOscs.clear();
       }
       if (this.master && this.ctx) {
         const g = this.master.gain;
@@ -137,7 +145,10 @@
     setAdMuted(muted) {
       this.adMuted = !!muted;
       this._syncMasterGain();
-      if (!this.adMuted && this.musicOn && this.ctx && !this.bgmTimer) this.startMusic();
+      if (!this.adMuted && this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        if (this.musicOn && !this.bgmTimer) this.startMusic();
+      }
     }
 
     startMusic() {

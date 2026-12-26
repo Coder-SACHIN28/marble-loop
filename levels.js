@@ -70,9 +70,12 @@
     if (!p.enabled) {
       return { offset: 0, tier: 'Default', pattern: 'Steady', speedMult: 1.0, shuffleDelta: 0, powerExtraIce: 0, score: 50, winRate: 0 };
     }
-    const rawScore = Number(p.skillScore);
-    const safeScore = Number.isFinite(rawScore) ? Math.max(10, Math.min(98, rawScore)) : 50;
-    const winRate = p.played > 0 ? p.wins / p.played : 0.65;
+    const rawScore = p.skillScore;
+    const numScore = (rawScore === null || rawScore === '' || typeof rawScore === 'boolean') ? NaN : Number(rawScore);
+    const safeScore = Number.isFinite(numScore) ? Math.max(10, Math.min(98, numScore)) : 50;
+    const safePlayed = Number.isFinite(Number(p.played)) && Number(p.played) >= 0 ? Math.floor(Number(p.played)) : 0;
+    const safeWins = Number.isFinite(Number(p.wins)) && Number(p.wins) >= 0 ? Math.floor(Number(p.wins)) : 0;
+    const winRate = safePlayed > 0 ? safeWins / safePlayed : 0.65;
     const pat = predictPlayerPattern(p);
 
     let offset = (safeScore - 50) / 145; // [-0.28 .. +0.33]
@@ -107,8 +110,23 @@
   }
 
   function updatePlayerProfile(profile, outcome) {
-    const p = Object.assign(defaultPlayerProfile(), profile || {});
-    p.played++;
+    const d = defaultPlayerProfile();
+    const p = Object.assign(d, profile || {});
+    const safeNum = (v, fb, min = 0, max = Infinity) => {
+      if (v === null || v === '' || typeof v === 'boolean') return fb;
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
+    };
+    p.played = Math.floor(safeNum(p.played, 0, 0, 999999)) + 1;
+    p.wins = Math.floor(safeNum(p.wins, 0, 0, 999999));
+    p.losses = Math.floor(safeNum(p.losses, 0, 0, 999999));
+    p.winStreak = Math.floor(safeNum(p.winStreak, 0, 0, 9999));
+    p.lossStreak = Math.floor(safeNum(p.lossStreak, 0, 0, 9999));
+    p.totalBoosters = Math.floor(safeNum(p.totalBoosters, 0, 0, 999999));
+    p.totalRevives = Math.floor(safeNum(p.totalRevives, 0, 0, 999999));
+    p.avgBeltPeak = safeNum(p.avgBeltPeak, 0.5, 0, 1);
+    p.avgCombo = safeNum(p.avgCombo, 0, 0, 999);
+    p.skillScore = safeNum(p.skillScore, 50, 10, 98);
     const peakRatio = Math.max(0, Math.min(1, outcome.peakBeltRatio || 0));
     const boosters = Math.max(0, Math.floor(outcome.boostersUsed || 0));
     const revives = Math.max(0, Math.floor(outcome.revivesUsed || 0));
