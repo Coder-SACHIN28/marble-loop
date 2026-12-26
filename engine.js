@@ -824,14 +824,18 @@
         }
       }
 
-      // Exact funnel-driven belt speed: HIGH (2.0x) whenever even 1 ball is in the funnel/mouth,
-      // smoothly back to NORMAL (1.0x) once clear — slowed to 0.35x during Cryo-Freeze!
+      // 3-Tier Belt Speed:
+      //   1. Empty trail + empty funnel  -> SLOW / calm idle (0.75×)
+      //   2. Any ball on trail (no queue)-> FAST (1.55×)
+      //   3. Balls queued in upper funnel-> EXTRA FAST (2.30×)
+      // Multiplied cleanly by Cryo-Freeze (0.35×) and subtle silent AI bias.
       const qLoad = this.getQueuedBallCount();
-      const targetMult = qLoad >= 1 ? 2.0 : 1.0;
+      const beltOcc = this.getBeltOccupiedCount();
+      const targetMult = qLoad >= 1 ? 2.30 : (beltOcc >= 1 ? 1.55 : 0.75);
       const freezeFactor = this.freezeTimer > 0 ? 0.35 : 1.0;
-      const liveSpeedFactor = 1 + this.liveDiffBias * 0.32; // subtle silent AI bias
+      const liveSpeedFactor = 1 + this.liveDiffBias * 0.32;
       const targetSpeed = this.baseBeltSpeed * targetMult * freezeFactor * liveSpeedFactor;
-      const damp = this.freezeTimer > 0 ? 9.5 : (qLoad >= 1 ? 8.5 : 4.5);
+      const damp = this.freezeTimer > 0 ? 9.5 : (qLoad >= 1 ? 9.0 : (beltOcc >= 1 ? 6.5 : 4.0));
       this.beltSpeed += (targetSpeed - this.beltSpeed) * Math.min(1, dt * damp);
       this.speedMultiplier = this.beltSpeed / this.baseBeltSpeed;
 
