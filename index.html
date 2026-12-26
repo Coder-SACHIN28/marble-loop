@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Marble Loop — Marble Conveyor Puzzle</title>
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=7">
   <!-- CrazyGames HTML5 SDK v3 (Basic Launch: lifecycle + cloud save only, zero ads) -->
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
 </head>
@@ -144,6 +144,38 @@
             <span class="booster-badge" id="badgeWand">2</span>
             <span class="booster-label">Surge</span>
           </button>
+
+          <button type="button" class="booster-btn" id="btnFreeze" aria-label="Freeze booster: slows conveyor belt for 6 seconds">
+            <svg viewBox="0 0 64 64" class="booster-svg" aria-hidden="true">
+              <g stroke="#0e8bc4" stroke-width="6.5" stroke-linecap="round">
+                <line x1="32" y1="9" x2="32" y2="55"/>
+                <line x1="12" y1="20.5" x2="52" y2="43.5"/>
+                <line x1="52" y1="20.5" x2="12" y2="43.5"/>
+              </g>
+              <g stroke="#a8f3ff" stroke-width="3.6" stroke-linecap="round">
+                <line x1="32" y1="9" x2="32" y2="55"/>
+                <line x1="12" y1="20.5" x2="52" y2="43.5"/>
+                <line x1="52" y1="20.5" x2="12" y2="43.5"/>
+              </g>
+              <circle cx="32" cy="32" r="7.5" fill="#fff" stroke="#18b4ed" stroke-width="2.6"/>
+            </svg>
+            <span class="booster-badge" id="badgeFreeze">3</span>
+            <span class="booster-label">Freeze</span>
+          </button>
+
+          <button type="button" class="booster-btn" id="btnHammer" aria-label="Hammer booster: shatters all ice shells and reveals mystery crates">
+            <svg viewBox="0 0 64 64" class="booster-svg" aria-hidden="true">
+              <g transform="rotate(-32 32 32)">
+                <rect x="28" y="25" width="8" height="31" rx="4" fill="#d6812f" stroke="#783e09" stroke-width="2"/>
+                <rect x="14" y="10" width="36" height="18" rx="6" fill="#ffd234" stroke="#b87600" stroke-width="2.4"/>
+                <rect x="17" y="12.5" width="30" height="5" rx="2.5" fill="#fff6a8" opacity="0.75"/>
+              </g>
+              <circle cx="49" cy="14" r="3" fill="#ffe148"/>
+              <circle cx="54" cy="21" r="2" fill="#a8f3ff"/>
+            </svg>
+            <span class="booster-badge" id="badgeHammer">3</span>
+            <span class="booster-label">Hammer</span>
+          </button>
         </nav>
       </section>
     </section>
@@ -229,9 +261,9 @@
 
   <script src="./sdk.js?v=5"></script>
   <script src="./audio.js?v=5"></script>
-  <script src="./levels.js?v=5"></script>
-  <script src="./engine.js?v=6"></script>
-  <script src="./renderer.js?v=6"></script>
-  <script src="./app.js?v=5"></script>
+  <script src="./levels.js?v=7"></script>
+  <script src="./engine.js?v=7"></script>
+  <script src="./renderer.js?v=7"></script>
+  <script src="./app.js?v=7"></script>
 </body>
 </html>

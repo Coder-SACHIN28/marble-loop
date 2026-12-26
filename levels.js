@@ -244,12 +244,33 @@
       })
     );
 
-    const spawnPortals = () => {
-      for (let r = 0; r < rows - 1; r++) {
+    const spawnAndDrop = () => {
+      let moved = true;
+      let loops = 0;
+      while (moved && loops++ < rows * 2 + 4) {
+        moved = false;
+        // Column gravity shift: drop blocks downward into empty cells above walls/portals/floor
         for (let c = 0; c < cols; c++) {
-          const p = simGrid[r][c];
-          if (p && p.kind === 'portal' && p.queue.length > 0 && simGrid[r + 1][c] === null) {
-            simGrid[r + 1][c] = { kind: 'block', color: p.queue.shift(), arrow: null };
+          for (let r = rows - 2; r >= 0; r--) {
+            const cell = simGrid[r][c];
+            if (!cell || cell.kind !== 'block') continue;
+            let dst = r;
+            while (dst + 1 < rows && simGrid[dst + 1][c] === null) dst++;
+            if (dst > r) {
+              simGrid[dst][c] = cell;
+              simGrid[r][c] = null;
+              moved = true;
+            }
+          }
+        }
+        // Spawn fresh crates from dispenser portals whenever the cell below is open
+        for (let r = 0; r < rows - 1; r++) {
+          for (let c = 0; c < cols; c++) {
+            const p = simGrid[r][c];
+            if (p && p.kind === 'portal' && p.queue.length > 0 && simGrid[r + 1][c] === null) {
+              simGrid[r + 1][c] = { kind: 'block', color: p.queue.shift(), arrow: null };
+              moved = true;
+            }
           }
         }
       }
@@ -258,8 +279,8 @@
     const rng = mulberry32(spec.seed || spec.level * 6271);
     const peelOrder = [];
     let guard = 0;
-    while (guard++ < 360) {
-      spawnPortals();
+    while (guard++ < 480) {
+      spawnAndDrop();
       const air = computeAirSet(simGrid, rows, cols);
       const exposed = [];
       for (let r = 0; r < rows; r++) {
@@ -311,7 +332,7 @@
     for (const col of peelOrder) trayStream.push(col, col, col);
 
     // Layer adaptive shuffle delta (or tight mercy ordering for 10+ retries!)
-    const baseWin = Math.min(spec.shuffleWindow || 3, 4);
+    const baseWin = Math.min((spec.shuffleWindow || 3) + (spec.level >= 3 ? 1 : 0), 5);
     const win = mercyActive
       ? (retryCount >= 13 ? 1 : 2)
       : Math.max(2, Math.min(6, baseWin + adapt.shuffleDelta));
@@ -333,7 +354,7 @@
     for (const c of peelOrder) blockCounts[c] = (blockCounts[c] || 0) + 1;
     for (const list of columns) for (const c of list) trayCounts[c] = (trayCounts[c] || 0) + 1;
 
-    const baseSpeed = spec.beltSpeed || Math.min(4.7, 3.45 + (spec.level - 1) * 0.015);
+    const baseSpeed = spec.beltSpeed || Math.min(5.15, 3.65 + (spec.level - 1) * 0.017);
     const speedFactor = mercyActive ? (1 - 0.12 - mercyStrength * 0.08) : adapt.speedMult;
     return {
       level: spec.level,
@@ -369,7 +390,7 @@
     { level: 9,  seed: 1009, shuffleWindow: 4, tip: 'portal', board: ['S:P,G,Y U R O S:K,T,R', '. G Y P .', 'O> R* # T> G', 'P U G O Y', 'R Y O P U'] },
     { level: 10, seed: 1010, shuffleWindow: 4, board: ['G W O U R', 'O> B? P< G Y', 'R # U* # K', 'Y> Gv O P< B', 'P R # W U', 'U O G Y R'] },
     { level: 11, seed: 1011, shuffleWindow: 4, board: ['# T Y O P #', 'G U* R? W B I', 'R> K G T^ O< U', 'Y # P* # G #', 'I O T U Y R', 'U R G* P O T'] },
-    { level: 12, seed: 1012, shuffleWindow: 4, board: ['S:T,Y,G O U R S:I,P,K', '. R* G? W B .', 'U> P # O # Tv', 'K G> Yv R^ I< O', 'T # B # U # G', 'G Y P R O* T'] },
+    { level: 12, seed: 1012, shuffleWindow: 4, board: ['S:T,Y,G O U R S:I,P,K', '. R* G? W B .', 'U> P # O # T<', 'K G> Yv R^ I< O', 'T # B # U G', 'G Y P R O* T'] },
     { level: 13, seed: 1013, shuffleWindow: 4, board: ['G U T Y O P', 'O> R* G< I? K T', 'Y # B # # U', 'P Gv O> T* R< I', 'U T* # G # Y', 'R O G U P B'] },
     { level: 14, seed: 1014, shuffleWindow: 4, board: ['# S:P,O,T G U S:Y,I,R #', 'O . K? R< W> . G', 'T> G # B # I> Y', 'Y I> Gv P^ O< R U', 'U # R* # T* # G', 'P R G Y I U T'] },
     { level: 15, seed: 1015, shuffleWindow: 4, board: ['S:R,G,T Y O # P I S:U,Y,B', '. G R? K< O? W .', 'T> U B # G P< R', 'O # Iv Yv U^ # T', 'R> B* G T Y K< O', 'K U P O G* R T', 'Y R T U B I G'] },
@@ -412,8 +433,8 @@
         else if (r === Math.floor(rows / 2) && (c === 1 || c === cols - 2) && !isRecovery && rng() < 0.6) grid[r][c] = '#';
         else {
           let tok = pick();
-          const iceProb = Math.min(0.24, 0.1 + chapter * 0.03 + (isPeak ? 0.05 : 0));
-          const mysProb = Math.min(0.18, 0.08 + chapter * 0.02);
+          const iceProb = Math.min(0.30, 0.14 + chapter * 0.032 + (isPeak ? 0.06 : 0));
+          const mysProb = Math.min(0.24, 0.10 + chapter * 0.025);
           if (r > 0 && r < rows - 2 && rng() < mysProb) tok += '?';
           else if (r > 0 && rng() < iceProb) tok += '*';
           grid[r][c] = tok;
@@ -421,30 +442,32 @@
       }
     }
 
-    // Tunnel1 / Tunnel2 / Tunnel3 dispensers mirroring real XAPK progression!
-    const portals = isRecovery ? 1 : Math.min(3, 1 + Math.floor(chapter / 2) + (isPeak ? 1 : 0));
+    // Rich multi-wave Tunnel1 / Tunnel2 / Tunnel3 dispensers for longer, juicier gravity-shift stages!
+    const portals = isRecovery ? 1 : Math.min(3, 1 + Math.floor((chapter + 1) / 2) + (isPeak ? 1 : 0));
     const pCols = portals === 1 ? [Math.floor(cols / 2)] : portals === 2 ? [1, cols - 2] : [0, Math.floor(cols / 2), cols - 1];
     for (const pc of pCols) {
-      const qLen = Math.min(4, 2 + (isPeak ? 1 : 0) + (levelNum >= 60 ? 1 : 0));
+      const qLen = Math.min(5, 3 + (isPeak ? 1 : 0) + (levelNum >= 45 ? 1 : 0));
       const q = Array.from({ length: qLen }, pick).join(',');
       grid[0][pc] = `S:${q}`;
       grid[1][pc] = '.';
     }
 
-    // Guaranteed non-deadlocking downward slide gates
+    // Guaranteed non-deadlocking downward slide gates (never placed above a wall in the same column!)
     for (let r = 1; r < rows - 1; r++) {
       for (let c = 0; c < cols; c++) {
         const tok = grid[r][c];
         if (!tok || tok === '#' || tok === '.' || tok.startsWith('S:') || tok.includes('?') || tok.includes('*')) continue;
-        if (rng() < 0.16 && grid[r + 1][c] !== '#') grid[r][c] = tok + 'v';
+        let wallBelow = false;
+        for (let rr = r + 1; rr < rows; rr++) if (grid[rr][c] === '#') { wallBelow = true; break; }
+        if (!wallBelow && rng() < 0.16) grid[r][c] = tok + 'v';
       }
     }
 
     return {
       level: levelNum,
       seed: levelNum * 5381,
-      shuffleWindow: isRecovery ? 2 : isPeak ? 4 : 3,
-      beltSpeed: Math.min(4.75, 3.65 + chapter * 0.18 + (isPeak ? 0.25 : 0) - (isRecovery ? 0.2 : 0)),
+      shuffleWindow: isRecovery ? 3 : isPeak ? 5 : 4,
+      beltSpeed: Math.min(5.15, 3.85 + chapter * 0.2 + (isPeak ? 0.28 : 0) - (isRecovery ? 0.18 : 0)),
       board: grid.map((r) => r.join(' '))
     };
   }

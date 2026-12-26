@@ -120,12 +120,16 @@
       this.adaptiveTier = 'Balanced';
       this.adaptiveOffset = 0;
       this.mercyActive = false;
-      this.liveDiffBias = 0;   // silent real-time mid-game difficulty bias [-0.25 .. +0.20]
+      this.liveDiffBias = 0;   // silent real-time mid-game difficulty bias [-0.35 .. +0.28]
       this.aiTimer = 0;
       this.matchingTaps = 0;
       this.totalPopTaps = 0;
       this.liveBeltAvg = 0;
+      this.prevBeltOcc = 0;
+      this.lastTapTime = 0;
+      this.avgTapInterval = 1.6;
       this.liveAdjustCount = 0;
+      this.freezeTimer = 0;    // Cryo-Freeze booster duration (seconds)
       this.totalBlocks = 0;
       this.clearedBlocks = 0;
       this.totalTrays = 0;
@@ -154,7 +158,11 @@
       this.matchingTaps = 0;
       this.totalPopTaps = 0;
       this.liveBeltAvg = 0;
+      this.prevBeltOcc = 0;
+      this.lastTapTime = 0;
+      this.avgTapInterval = 1.6;
       this.liveAdjustCount = 0;
+      this.freezeTimer = 0;
       this.boostersUsed = 0;
       this.revivesUsed = 0;
       this.peakBeltRatio = 0;
@@ -179,7 +187,9 @@
             scale: 1,
             exposed: false,
             shake: 0,
-            dropY: 0
+            dropY: 0,
+            dropVy: 0,
+            hasLanded: true
           };
         })
       );
@@ -211,7 +221,7 @@
       this.paused = false;
       this.status = 'playing';
 
-      this._spawnPortalBlocks();
+      this._applyGravityAndSpawn();
       this._refreshExposure();
       this._updateOnboardingHint();
       return data;
@@ -246,17 +256,48 @@
     }
 
     _spawnPortalBlocks() {
+      let spawned = false;
       for (let r = 0; r < this.rows - 1; r++) {
         for (let c = 0; c < this.cols; c++) {
           const p = this.grid[r][c];
           if (p && p.kind === 'portal' && p.queue.length > 0 && this.grid[r + 1][c] === null) {
             this.grid[r + 1][c] = {
               kind: 'block', color: p.queue.shift(), arrow: null, mystery: false, revealed: true,
-              ice: 0, scale: 0.25, exposed: false, shake: 0, dropY: -this.layout.cellSize * 0.85
+              ice: 0, scale: 0.35, exposed: false, shake: 0,
+              dropY: -this.layout.cellSize * 0.85, dropVy: 0, hasLanded: false
             };
             p.pulse = 1;
+            spawned = true;
           }
         }
+      }
+      return spawned;
+    }
+
+    /** Column gravity cascade: crates above shift smoothly downward, and portals refill from top! */
+    _applyGravityAndSpawn() {
+      let moved = true;
+      let guard = 0;
+      const cs = this.layout ? this.layout.cellSize : 56;
+      while (moved && guard++ < this.rows * 2 + 4) {
+        moved = false;
+        for (let c = 0; c < this.cols; c++) {
+          for (let r = this.rows - 2; r >= 0; r--) {
+            const cell = this.grid[r][c];
+            if (!cell || cell.kind !== 'block') continue;
+            let dst = r;
+            while (dst + 1 < this.rows && this.grid[dst + 1][c] === null) dst++;
+            if (dst > r) {
+              this.grid[dst][c] = cell;
+              this.grid[r][c] = null;
+              cell.dropY = (cell.dropY || 0) - (dst - r) * cs;
+              cell.dropVy = Math.max(0, cell.dropVy || 0);
+              cell.hasLanded = false;
+              moved = true;
+            }
+          }
+        }
+        if (this._spawnPortalBlocks()) moved = true;
       }
     }
 
@@ -350,8 +391,13 @@
       const center = this.cellCenter(r, c);
       const color = cell.color;
       const dir = cell.arrow ? DIR_MAP[cell.arrow] : { dr: 0.5, dc: 0 };
-      // Silent live accuracy tracking: did this tap match a current front tray?
+      // Silent live accuracy & tempo tracking
       this.totalPopTaps++;
+      if (this.lastTapTime > 0) {
+        const dtTap = Math.min(8, Math.max(0.25, this.elapsed - this.lastTapTime));
+        this.avgTapInterval = this.avgTapInterval * 0.72 + dtTap * 0.28;
+      }
+      this.lastTapTime = this.elapsed;
       if (this.columns.some((col) => col[0] && col[0].color === color)) this.matchingTaps++;
       this.grid[r][c] = null;
       this.clearedBlocks++;
@@ -372,7 +418,7 @@
       const pal = Levels.PALETTE[color];
       this._emitRipple(center.x, center.y, pal ? pal.hi : '#fff', this.layout.cellSize * 0.9);
       this._emitSparkles(center.x, center.y, null, 9, color);
-      this._spawnPortalBlocks();
+      this._applyGravityAndSpawn();
       this._refreshExposure();
       if (this.cb.onBlockBurst) this.cb.onBlockBurst(color);
       return true;
@@ -574,7 +620,7 @@
         for (let k = 0; k < BALLS_PER_BLOCK - take; k++) {
           this.popTimers.push({ delay: k * 0.03, x: center.x + (Math.random() - 0.5) * 18, y: center.y + (Math.random() - 0.5) * 18, vx: (Math.random() - 0.5) * 120, vy: 40 + Math.random() * 60, color });
         }
-        this._spawnPortalBlocks();
+        this._applyGravityAndSpawn();
         this._refreshExposure();
       }
       let sourced = 0;
@@ -588,6 +634,95 @@
       }
       if (sourced > 0) { this.boostersUsed++; this.fullTimer = 0; if (this.cb.onBooster) this.cb.onBooster('wand'); return true; }
       return false;
+    }
+
+    /** New Booster 4: Cryo-Freeze — slows the conveyor belt to 0.35× for 6.0 seconds! */
+    useFreeze() {
+      if (this.status !== 'playing' || this.paused) return false;
+      if (this.freezeTimer > 4.5) return false;
+      this.freezeTimer = 6.0;
+      this.fullTimer = 0;
+      this.boostersUsed++;
+      this._emitRipple(STAGE_W / 2, this.layout.belt.cy, '#7be8ff', 175);
+      this._emitSparkles(STAGE_W / 2, this.layout.belt.cy, '#b8f4ff', 22);
+      if (this.cb.onBooster) this.cb.onBooster('freeze');
+      return true;
+    }
+
+    /** New Booster 5: Hammer — cracks ALL Ice shells & reveals ALL Mystery crates (or pops 1 matching crate!) */
+    useHammer() {
+      if (this.status !== 'playing' || this.paused) return false;
+      let hit = 0;
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const cell = this.grid[r][c];
+          if (!cell || cell.kind !== 'block') continue;
+          const p = this.cellCenter(r, c);
+          if (cell.ice > 0) {
+            cell.ice = 0;
+            cell.scale = 1.24;
+            cell.shake = 0.5;
+            this._emitSparkles(p.x, p.y, '#b8f4ff', 12);
+            this._emitRipple(p.x, p.y, '#7be8ff', this.layout.cellSize * 0.78);
+            hit++;
+          }
+          if (cell.mystery && !cell.revealed) {
+            cell.revealed = true;
+            cell.scale = 1.24;
+            this._emitSparkles(p.x, p.y, '#ffe666', 10);
+            this._emitRipple(p.x, p.y, '#ffe666', this.layout.cellSize * 0.72);
+            hit++;
+          }
+        }
+      }
+      if (hit === 0) {
+        // Fallback so Hammer is ALWAYS rewarding: burst 1 exposed crate matching a front tray!
+        const want = new Set(this.columns.map((col) => col[0]?.color).filter(Boolean));
+        let pick = null;
+        for (let r = this.rows - 1; r >= 0 && !pick; r--) {
+          for (let c = 0; c < this.cols && !pick; c++) {
+            const cell = this.grid[r][c];
+            if (cell && cell.kind === 'block' && cell.exposed && want.has(cell.color)) pick = { r, c };
+          }
+        }
+        if (!pick) {
+          for (let r = this.rows - 1; r >= 0 && !pick; r--) {
+            for (let c = 0; c < this.cols && !pick; c++) {
+              const cell = this.grid[r][c];
+              if (cell && cell.kind === 'block' && cell.exposed) pick = { r, c };
+            }
+          }
+        }
+        if (pick) {
+          const cell = this.grid[pick.r][pick.c];
+          const center = this.cellCenter(pick.r, pick.c);
+          const color = cell.color;
+          this.grid[pick.r][pick.c] = null;
+          this.clearedBlocks++;
+          for (let i = 0; i < BALLS_PER_BLOCK; i++) {
+            this.popTimers.push({
+              delay: i * 0.022,
+              x: center.x + ((i % 3) - 1) * (this.layout.cellSize * 0.2),
+              y: center.y + (Math.floor(i / 3) - 1) * (this.layout.cellSize * 0.2),
+              vx: (Math.random() - 0.5) * 140,
+              vy: 45 + Math.random() * 65,
+              color
+            });
+          }
+          this._emitSparkles(center.x, center.y, '#ffe666', 16);
+          this._emitRipple(center.x, center.y, '#ffe666', this.layout.cellSize * 1.0);
+          this._applyGravityAndSpawn();
+          this._refreshExposure();
+          hit = 1;
+        }
+      }
+      if (hit > 0) {
+        this.screenShake = Math.max(this.screenShake, 4.2);
+        this.boostersUsed++;
+        if (this.cb.onIceCrack) this.cb.onIceCrack();
+        if (this.cb.onBooster) this.cb.onBooster('hammer');
+      }
+      return hit > 0;
     }
 
     revive() {
@@ -634,14 +769,36 @@
       if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 18);
       if (this.queueFullFlash > 0) this.queueFullFlash = Math.max(0, this.queueFullFlash - dt * 2);
 
+      if (this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
           const cell = this.grid[r][c];
           if (!cell) continue;
           if (cell.kind === 'portal' && cell.pulse > 0) cell.pulse = Math.max(0, cell.pulse - dt * 2.5);
           if (cell.kind === 'block') {
-            if (cell.scale !== 1) cell.scale += (1 - cell.scale) * Math.min(1, dt * 14);
-            if (cell.dropY !== 0) { cell.dropY *= Math.pow(0.001, dt); if (Math.abs(cell.dropY) < 0.5) cell.dropY = 0; }
+            if (cell.scale !== 1) cell.scale += (1 - cell.scale) * Math.min(1, dt * 15);
+            if (cell.dropY < 0) {
+              // Authentic gravity acceleration with bouncy landing squash!
+              cell.dropVy = (cell.dropVy || 0) + 1650 * dt;
+              cell.dropY += cell.dropVy * dt;
+              if (cell.dropY >= 0) {
+                cell.dropY = 0;
+                const impact = Math.min(1, (cell.dropVy || 0) / 520);
+                cell.dropVy = 0;
+                if (!cell.hasLanded) {
+                  cell.hasLanded = true;
+                  cell.scale = 1 - 0.12 * impact;
+                  if (impact > 0.35) {
+                    const pc = this.cellCenter(r, c);
+                    this._emitSparkles(pc.x, pc.y + this.layout.cellSize * 0.36, '#eef6ff', 3);
+                  }
+                }
+              }
+            } else if (cell.dropY !== 0) {
+              cell.dropY *= Math.pow(0.001, dt);
+              if (Math.abs(cell.dropY) < 0.5) cell.dropY = 0;
+            }
             if (cell.shake > 0) cell.shake = Math.max(0, cell.shake - dt * 4.5);
           }
         }
@@ -660,19 +817,21 @@
           this.funnelBalls.push({
             id: this.nextId++, color: pt.color, x: pt.x, y: pt.y,
             prevX: pt.x, prevY: pt.y, vx: pt.vx, vy: pt.vy, r: this.layout.ballR,
-            squash: 0.45, squashAngle: Math.PI / 2, lastBounce: 0
+            squash: 0.42, squashVel: 0, squashAngle: Math.PI / 2,
+            angle: Math.random() * Math.PI * 2, angularVel: (Math.random() - 0.5) * 8, lastBounce: 0
           });
           this.popTimers.splice(i, 1);
         }
       }
 
       // Exact funnel-driven belt speed: HIGH (2.0x) whenever even 1 ball is in the funnel/mouth,
-      // and smoothly back to NORMAL (1.0x) the moment the funnel is completely clear!
+      // smoothly back to NORMAL (1.0x) once clear — slowed to 0.35x during Cryo-Freeze!
       const qLoad = this.getQueuedBallCount();
       const targetMult = qLoad >= 1 ? 2.0 : 1.0;
-      const liveSpeedFactor = 1 + this.liveDiffBias * 0.35; // subtle silent AI bias
-      const targetSpeed = this.baseBeltSpeed * targetMult * liveSpeedFactor;
-      const damp = qLoad >= 1 ? 8.5 : 4.5;
+      const freezeFactor = this.freezeTimer > 0 ? 0.35 : 1.0;
+      const liveSpeedFactor = 1 + this.liveDiffBias * 0.32; // subtle silent AI bias
+      const targetSpeed = this.baseBeltSpeed * targetMult * freezeFactor * liveSpeedFactor;
+      const damp = this.freezeTimer > 0 ? 9.5 : (qLoad >= 1 ? 8.5 : 4.5);
       this.beltSpeed += (targetSpeed - this.beltSpeed) * Math.min(1, dt * damp);
       this.speedMultiplier = this.beltSpeed / this.baseBeltSpeed;
 
@@ -723,9 +882,9 @@
         const ratio = this.getBeltOccupiedCount() / CONVEYOR_SLOTS;
         if (ratio > this.peakBeltRatio) this.peakBeltRatio = ratio;
         this.liveBeltAvg = this.liveBeltAvg === 0 ? ratio : this.liveBeltAvg * 0.992 + ratio * 0.008;
-        // Run silent in-game pattern/future-move analyzer every 2.4s!
+        // Run upgraded silent in-game pattern & future-move analyzer every 1.6s!
         this.aiTimer += dt;
-        if (this.aiTimer >= 2.4) {
+        if (this.aiTimer >= 1.6) {
           this.aiTimer = 0;
           this._runSilentInGameDirector();
         }
@@ -747,13 +906,18 @@
     }
 
     /**
-     * Silent Real-Time In-Game Adaptive AI Director (ZERO UI, ZERO popups).
-     * Analyzes live tap accuracy, tempo, belt stress, combo momentum & future exposed crates,
-     * and subtly reorders DEEP UNTOUCHED trays (never touching col[0]!) while preserving 100% parity.
+     * Upgraded Silent Real-Time In-Game Adaptive AI Director (100% invisible — ZERO UI/popups).
+     * Reads tap accuracy, decision tempo, belt pressure trend, combo momentum & 2-move future lookahead,
+     * and subtly tunes deeper trays (never touching col[0]!) while keeping 100% parity & solvability.
      */
     _runSilentInGameDirector() {
       const beltOcc = this.getBeltOccupiedCount();
+      const beltTrend = beltOcc - this.prevBeltOcc; // positive = filling up fast!
+      this.prevBeltOcc = beltOcc;
       const accuracy = this.totalPopTaps > 0 ? this.matchingTaps / this.totalPopTaps : 0.65;
+      const fastPlayer = this.totalPopTaps >= 3 && this.avgTapInterval <= 1.25;
+      const hesitating = this.totalPopTaps >= 3 && this.avgTapInterval >= 3.2;
+
       const exposedColors = {};
       const buriedColors = {};
       for (let r = 0; r < this.rows; r++) {
@@ -765,48 +929,79 @@
         }
       }
       const beltColors = {};
-      for (const b of this.beltSlots) if (b && !b.incoming) beltColors[b.color] = (beltColors[b.color] || 0) + 1;
+      let maxBeltColor = null, maxBeltCount = 0;
+      for (const b of this.beltSlots) {
+        if (b && !b.incoming) {
+          beltColors[b.color] = (beltColors[b.color] || 0) + 1;
+          if (beltColors[b.color] > maxBeltCount) { maxBeltCount = beltColors[b.color]; maxBeltColor = b.color; }
+        }
+      }
 
-      const helpThreshold = this.mercyActive ? 11 : 15;
-      const struggling = beltOcc >= helpThreshold || (this.totalPopTaps >= 5 && accuracy < 0.45);
-      const dominating = !this.mercyActive && this.totalPopTaps >= 4 && accuracy >= 0.78 && this.liveBeltAvg <= 0.55 && this.revivesUsed === 0;
+      // 2-move future coverage: how many current front/next trays match belt or exposed crates?
+      let frontCoverage = 0;
+      for (let c = 0; c < NUM_COLUMNS; c++) {
+        const f = this.columns[c][0];
+        if (f && (beltColors[f.color] || exposedColors[f.color])) frontCoverage++;
+      }
+
+      const helpThreshold = this.mercyActive ? 10 : 14;
+      const struggling = beltOcc >= helpThreshold
+        || (beltTrend >= 4 && beltOcc >= 11)
+        || (this.totalPopTaps >= 4 && accuracy < 0.48)
+        || (hesitating && frontCoverage <= 1);
+      const dominating = !this.mercyActive
+        && this.totalPopTaps >= 3
+        && (accuracy >= 0.74 || this.comboCount >= 3 || fastPlayer)
+        && this.liveBeltAvg <= 0.58
+        && beltOcc <= 11
+        && this.revivesUsed === 0;
 
       if (struggling) {
-        this.liveDiffBias = Math.max(-0.25, this.liveDiffBias - (this.mercyActive ? 0.08 : 0.04));
-        // Quietly bring a helpful deeper tray up to depth 1 (just behind the visible front tray!)
+        const floorBias = this.mercyActive ? -0.35 : -0.28;
+        this.liveDiffBias = Math.max(floorBias, this.liveDiffBias - (this.mercyActive ? 0.09 : 0.05));
+        // Quietly float the highest-impact matching tray to depth 1 (right behind visible col[0]!)
+        let bestCol = -1, bestIdx = -1, bestScore = 0;
         for (let c = 0; c < NUM_COLUMNS; c++) {
           const col = this.columns[c];
           if (col.length < 3) continue;
           const next = col[1];
-          if (beltColors[next.color] || exposedColors[next.color]) continue;
-          let bestIdx = -1, bestScore = 0;
+          const nextScore = (beltColors[next.color] || 0) * 4 + (exposedColors[next.color] || 0) * 1.5;
+          if (this.mercyActive && maxBeltColor && beltOcc >= 16 && next.color === maxBeltColor) continue;
           for (let j = 2; j < col.length; j++) {
-            const sc = (beltColors[col[j].color] || 0) * 3 + (exposedColors[col[j].color] || 0);
-            if (sc > bestScore) { bestScore = sc; bestIdx = j; }
-          }
-          if (bestIdx > 1) {
-            [col[1], col[bestIdx]] = [col[bestIdx], col[1]];
-            this.liveAdjustCount++;
-            break;
-          }
-        }
-      } else if (dominating) {
-        this.liveDiffBias = Math.min(0.20, this.liveDiffBias + 0.03);
-        // Subtle future-move tension: swap a deeper tray matching a buried color to depth 2..3 (keeps 100% solvable!)
-        const colIdx = Math.floor((this.elapsed * 3) % NUM_COLUMNS);
-        const col = this.columns[colIdx];
-        if (col && col.length >= 6) {
-          for (let j = 4; j < col.length; j++) {
-            if (buriedColors[col[j].color] && !exposedColors[col[j].color]) {
-              [col[2], col[j]] = [col[j], col[2]];
-              this.liveAdjustCount++;
-              break;
+            const sc = (beltColors[col[j].color] || 0) * 4 + (exposedColors[col[j].color] || 0) * 1.5
+              + (this.mercyActive && col[j].color === maxBeltColor ? 6 : 0);
+            if (sc > nextScore + 1.5 && sc > bestScore) {
+              bestScore = sc; bestCol = c; bestIdx = j;
             }
           }
         }
+        if (bestCol >= 0 && bestIdx > 1) {
+          const col = this.columns[bestCol];
+          [col[1], col[bestIdx]] = [col[bestIdx], col[1]];
+          this.liveAdjustCount++;
+        }
+      } else if (dominating) {
+        this.liveDiffBias = Math.min(0.28, this.liveDiffBias + (this.comboCount >= 4 ? 0.05 : 0.035));
+        // Subtle 2-move tension: slide a buried-color tray up to depth 2..3 in a deep column (keeps 100% solvable!)
+        for (let attempt = 0; attempt < NUM_COLUMNS; attempt++) {
+          const colIdx = (Math.floor(this.elapsed * 3) + attempt) % NUM_COLUMNS;
+          const col = this.columns[colIdx];
+          if (!col || col.length < 5) continue;
+          const targetDepth = col.length >= 7 ? 3 : 2;
+          let swapped = false;
+          for (let j = targetDepth + 1; j < col.length; j++) {
+            const cand = col[j].color;
+            if (buriedColors[cand] && !exposedColors[cand] && !beltColors[cand]) {
+              [col[targetDepth], col[j]] = [col[j], col[targetDepth]];
+              this.liveAdjustCount++;
+              swapped = true;
+              break;
+            }
+          }
+          if (swapped) break;
+        }
       } else {
-        // Drift gently toward neutral
-        this.liveDiffBias *= 0.9;
+        this.liveDiffBias *= 0.88;
       }
     }
 
@@ -830,30 +1025,32 @@
       const slopeStartY = bOut.y + bOut.h - 68;
       const spoutLeft = L.mouthX - L.spoutW / 2 + 5;
       const spoutRight = L.mouthX + L.spoutW / 2 - 5;
+      const maxBottom = L.funnelY + L.spoutH - 5;
 
       // Exact unit inward normals for the left & right sloped funnel walls
       const dxL = spoutLeft - leftWall;
       const dyL = L.funnelY - slopeStartY;
       const lenL = Math.hypot(dxL, dyL) || 1;
-      const nxL = dyL / lenL;   // points right-and-up (inward from left slope)
+      const nxL = dyL / lenL;
       const nyL = -dxL / lenL;
-      const nxR = -nxL;         // points left-and-up (inward from right slope)
+      const nxR = -nxL;
       const nyR = nyL;
 
       const triggerBounce = (ball, nx, ny, impactSpeed) => {
-        if (impactSpeed < 55) return;
-        const amt = Math.min(1, impactSpeed / 260);
-        if (amt > (ball.squash || 0) * 0.7) {
+        if (impactSpeed < 50) return;
+        const amt = Math.min(1, impactSpeed / 250);
+        if (amt > Math.abs(ball.squash || 0) * 0.65) {
           ball.squash = amt;
+          ball.squashVel = -amt * 4.5;
           ball.squashAngle = Math.atan2(ny, nx);
         }
-        if (impactSpeed > 135 && this.elapsed - (ball.lastBounce || 0) > 0.14) {
+        if (impactSpeed > 130 && this.elapsed - (ball.lastBounce || 0) > 0.14) {
           ball.lastBounce = this.elapsed;
           this.ripples.push({
             x: ball.x - nx * ball.r * 0.85,
             y: ball.y - ny * ball.r * 0.85,
             r: 2.5,
-            maxR: 13 + amt * 8,
+            maxR: 13 + amt * 9,
             color: '#9fc5ff',
             life: 0,
             maxLife: 0.24
@@ -861,133 +1058,153 @@
         }
       };
 
+      // Update motion-trail anchors & damped harmonic squash-and-stretch spring once per frame
       for (const ball of this.funnelBalls) {
         ball.prevX = ball.x;
         ball.prevY = ball.y;
-        if (ball.squash > 0) ball.squash = Math.max(0, ball.squash - dt * 5.8);
-
-        // Clean natural gravity — NO artificial mid-air center vacuum so marbles spread along the funnel!
-        ball.vy += 860 * dt;
-        ball.vx *= 0.994;
-        ball.x += ball.vx * dt;
-        ball.y += ball.vy * dt;
-
-        // Vertical outer side walls (lively glass-marble bounce)
-        if (ball.x - ball.r < leftWall) {
-          ball.x = leftWall + ball.r;
-          const imp = Math.abs(ball.vx);
-          ball.vx = imp * 0.58;
-          triggerBounce(ball, 1, 0, imp);
-        }
-        if (ball.x + ball.r > rightWall) {
-          ball.x = rightWall - ball.r;
-          const imp = Math.abs(ball.vx);
-          ball.vx = -imp * 0.58;
-          triggerBounce(ball, -1, 0, imp);
-        }
-        if (ball.y - ball.r < topWall) {
-          ball.y = topWall + ball.r;
-          const imp = Math.abs(ball.vy);
-          ball.vy = imp * 0.45;
-          triggerBounce(ball, 0, 1, imp);
-        }
-
-        // True angled funnel slope collision with normal reflection + natural lateral roll!
-        if (ball.y > slopeStartY - ball.r && ball.y <= L.funnelY + 2) {
-          const t = Math.max(0, Math.min(1, (ball.y - slopeStartY) / (L.funnelY - slopeStartY)));
-          const slopeXLeft = leftWall + t * (spoutLeft - leftWall);
-          const slopeXRight = rightWall - t * (rightWall - spoutRight);
-
-          // Left slope contact
-          const distL = (ball.x - slopeXLeft) * nxL;
-          if (distL < ball.r) {
-            const pen = ball.r - distL;
-            ball.x += nxL * pen;
-            ball.y += nyL * pen;
-            const vn = ball.vx * nxL + ball.vy * nyL;
-            if (vn < 0) {
-              const imp = -vn;
-              const rest = imp > 90 ? 0.52 : 0.14;
-              ball.vx -= (1 + rest) * vn * nxL;
-              ball.vy -= (1 + rest) * vn * nyL;
-              // Gentle downhill tangent roll so marbles never stall on the slope
-              ball.vx += 340 * dt;
-              triggerBounce(ball, nxL, nyL, imp);
-            }
-          }
-
-          // Right slope contact
-          const distR = (slopeXRight - ball.x) * (-nxR);
-          if (distR < ball.r) {
-            const pen = ball.r - distR;
-            ball.x += nxR * pen;
-            ball.y += nyR * pen;
-            const vn = ball.vx * nxR + ball.vy * nyR;
-            if (vn < 0) {
-              const imp = -vn;
-              const rest = imp > 90 ? 0.52 : 0.14;
-              ball.vx -= (1 + rest) * vn * nxR;
-              ball.vy -= (1 + rest) * vn * nyR;
-              ball.vx -= 340 * dt;
-              triggerBounce(ball, nxR, nyR, imp);
-            }
-          }
-        }
-
-        // Inside straight spout throat floor
-        const maxBottom = L.funnelY + L.spoutH - 5;
-        if (ball.y + ball.r > maxBottom) {
-          ball.y = maxBottom - ball.r;
-          const imp = Math.abs(ball.vy);
-          ball.vy = imp > 70 ? -imp * 0.32 : 0;
-          ball.vx *= 0.88;
-          triggerBounce(ball, 0, -1, imp);
-          if (ball.x - ball.r < spoutLeft) ball.x = spoutLeft + ball.r;
-          if (ball.x + ball.r > spoutRight) ball.x = spoutRight - ball.r;
+        const sq = ball.squash || 0;
+        const sqV = (ball.squashVel || 0) + (-sq * 190 - (ball.squashVel || 0) * 14) * dt;
+        ball.squashVel = sqV;
+        ball.squash = Math.max(-0.35, Math.min(1.0, sq + sqV * dt));
+        if (Math.abs(ball.squash) < 0.008 && Math.abs(ball.squashVel) < 0.05) {
+          ball.squash = 0; ball.squashVel = 0;
         }
       }
 
-      // 4-iteration elastic marble-marble separation + wall re-clamp so zero balls ever clip past funnel/spout walls!
+      // 2-Substep integration prevents fast-bursting marbles from tunneling through slopes or each other!
+      const SUBSTEPS = 2;
+      const subDt = dt / SUBSTEPS;
       const n = this.funnelBalls.length;
-      const maxBottom = L.funnelY + L.spoutH - 5;
-      for (let it = 0; it < 4; it++) {
-        for (let i = 0; i < n; i++) {
-          const a = this.funnelBalls[i];
-          for (let j = i + 1; j < n; j++) {
-            const b = this.funnelBalls[j];
-            const dx = b.x - a.x, dy = b.y - a.y;
-            const md = a.r + b.r + 0.8;
-            const d2 = dx * dx + dy * dy;
-            if (d2 > 0.0001 && d2 < md * md) {
-              const d = Math.sqrt(d2), ov = (md - d) * 0.52;
-              const nx = dx / d, ny = dy / d;
-              a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
-              const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+
+      for (let sub = 0; sub < SUBSTEPS; sub++) {
+        for (const ball of this.funnelBalls) {
+          ball.vy += 880 * subDt;
+          ball.vx *= Math.pow(0.994, 1 / SUBSTEPS);
+          ball.x += ball.vx * subDt;
+          ball.y += ball.vy * subDt;
+          ball.angle = (ball.angle || 0) + (ball.angularVel || 0) * subDt;
+          ball.angularVel = (ball.angularVel || 0) * Math.pow(0.97, 1 / SUBSTEPS);
+
+          // Vertical outer side walls
+          if (ball.x - ball.r < leftWall) {
+            ball.x = leftWall + ball.r;
+            const imp = Math.abs(ball.vx);
+            ball.vx = imp * 0.58;
+            ball.angularVel = ball.vy / ball.r;
+            triggerBounce(ball, 1, 0, imp);
+          }
+          if (ball.x + ball.r > rightWall) {
+            ball.x = rightWall - ball.r;
+            const imp = Math.abs(ball.vx);
+            ball.vx = -imp * 0.58;
+            ball.angularVel = -ball.vy / ball.r;
+            triggerBounce(ball, -1, 0, imp);
+          }
+          if (ball.y - ball.r < topWall) {
+            ball.y = topWall + ball.r;
+            const imp = Math.abs(ball.vy);
+            ball.vy = imp * 0.45;
+            triggerBounce(ball, 0, 1, imp);
+          }
+
+          // Angled funnel slopes with normal reflection + true rolling angular spin!
+          if (ball.y > slopeStartY - ball.r && ball.y <= L.funnelY + 2) {
+            const t = Math.max(0, Math.min(1, (ball.y - slopeStartY) / (L.funnelY - slopeStartY)));
+            const slopeXLeft = leftWall + t * (spoutLeft - leftWall);
+            const slopeXRight = rightWall - t * (rightWall - spoutRight);
+
+            const distL = (ball.x - slopeXLeft) * nxL;
+            if (distL < ball.r) {
+              const pen = ball.r - distL;
+              ball.x += nxL * pen;
+              ball.y += nyL * pen;
+              const vn = ball.vx * nxL + ball.vy * nyL;
               if (vn < 0) {
-                const rest = -vn > 80 ? 0.52 : 0.25;
-                const im = -(1 + rest) * vn * 0.5;
-                a.vx -= im * nx; a.vy -= im * ny; b.vx += im * nx; b.vy += im * ny;
-                if (it === 0 && -vn > 120) {
-                  triggerBounce(a, -nx, -ny, -vn * 0.65);
-                  triggerBounce(b, nx, ny, -vn * 0.65);
+                const imp = -vn;
+                const rest = imp > 85 ? 0.54 : 0.14;
+                ball.vx -= (1 + rest) * vn * nxL;
+                ball.vy -= (1 + rest) * vn * nyL;
+                ball.vx += 350 * subDt;
+                const vt = ball.vx * (-nyL) + ball.vy * nxL;
+                ball.angularVel = vt / Math.max(6, ball.r);
+                triggerBounce(ball, nxL, nyL, imp);
+              }
+            }
+
+            const distR = (slopeXRight - ball.x) * (-nxR);
+            if (distR < ball.r) {
+              const pen = ball.r - distR;
+              ball.x += nxR * pen;
+              ball.y += nyR * pen;
+              const vn = ball.vx * nxR + ball.vy * nyR;
+              if (vn < 0) {
+                const imp = -vn;
+                const rest = imp > 85 ? 0.54 : 0.14;
+                ball.vx -= (1 + rest) * vn * nxR;
+                ball.vy -= (1 + rest) * vn * nyR;
+                ball.vx -= 350 * subDt;
+                const vt = ball.vx * (-nyR) + ball.vy * nxR;
+                ball.angularVel = vt / Math.max(6, ball.r);
+                triggerBounce(ball, nxR, nyR, imp);
+              }
+            }
+          }
+
+          // Spout throat floor
+          if (ball.y + ball.r > maxBottom) {
+            ball.y = maxBottom - ball.r;
+            const imp = Math.abs(ball.vy);
+            ball.vy = imp > 70 ? -imp * 0.32 : 0;
+            ball.vx *= 0.89;
+            ball.angularVel = ball.vx / Math.max(6, ball.r);
+            triggerBounce(ball, 0, -1, imp);
+            if (ball.x - ball.r < spoutLeft) ball.x = spoutLeft + ball.r;
+            if (ball.x + ball.r > spoutRight) ball.x = spoutRight - ball.r;
+          }
+        }
+
+        // Elastic marble-marble separation + wall re-clamp (2 iters per substep = 4 effective iters!)
+        for (let it = 0; it < 2; it++) {
+          for (let i = 0; i < n; i++) {
+            const a = this.funnelBalls[i];
+            for (let j = i + 1; j < n; j++) {
+              const b = this.funnelBalls[j];
+              const dx = b.x - a.x, dy = b.y - a.y;
+              const md = a.r + b.r + 0.8;
+              const d2 = dx * dx + dy * dy;
+              if (d2 > 0.0001 && d2 < md * md) {
+                const d = Math.sqrt(d2), ov = (md - d) * 0.52;
+                const nx = dx / d, ny = dy / d;
+                a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
+                const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+                if (vn < 0) {
+                  const rest = -vn > 80 ? 0.54 : 0.25;
+                  const im = -(1 + rest) * vn * 0.5;
+                  a.vx -= im * nx; a.vy -= im * ny; b.vx += im * nx; b.vy += im * ny;
+                  const vt = (b.vx - a.vx) * (-ny) + (b.vy - a.vy) * nx;
+                  a.angularVel += (vt * 0.15) / a.r;
+                  b.angularVel -= (vt * 0.15) / b.r;
+                  if (sub === 0 && it === 0 && -vn > 115) {
+                    triggerBounce(a, -nx, -ny, -vn * 0.65);
+                    triggerBounce(b, nx, ny, -vn * 0.65);
+                  }
                 }
               }
             }
           }
-        }
-        // Keep every marble strictly inside the porcelain walls & spout throat after separation
-        for (let i = 0; i < n; i++) {
-          const ball = this.funnelBalls[i];
-          if (ball.x - ball.r < leftWall) ball.x = leftWall + ball.r;
-          if (ball.x + ball.r > rightWall) ball.x = rightWall - ball.r;
-          if (ball.y - ball.r < topWall) ball.y = topWall + ball.r;
-          if (ball.y + ball.r > maxBottom) ball.y = maxBottom - ball.r;
-          if (ball.y > slopeStartY) {
-            const t = Math.max(0, Math.min(1, (ball.y - slopeStartY) / (L.funnelY - slopeStartY)));
-            const sxL = leftWall + t * (spoutLeft - leftWall);
-            const sxR = rightWall - t * (rightWall - spoutRight);
-            if (ball.x - ball.r < sxL) ball.x = sxL + ball.r;
-            if (ball.x + ball.r > sxR) ball.x = sxR - ball.r;
+          for (let i = 0; i < n; i++) {
+            const ball = this.funnelBalls[i];
+            if (ball.x - ball.r < leftWall) ball.x = leftWall + ball.r;
+            if (ball.x + ball.r > rightWall) ball.x = rightWall - ball.r;
+            if (ball.y - ball.r < topWall) ball.y = topWall + ball.r;
+            if (ball.y + ball.r > maxBottom) ball.y = maxBottom - ball.r;
+            if (ball.y > slopeStartY) {
+              const t = Math.max(0, Math.min(1, (ball.y - slopeStartY) / (L.funnelY - slopeStartY)));
+              const sxL = leftWall + t * (spoutLeft - leftWall);
+              const sxR = rightWall - t * (rightWall - spoutRight);
+              if (ball.x - ball.r < sxL) ball.x = sxL + ball.r;
+              if (ball.x + ball.r > sxR) ball.x = sxR - ball.r;
+            }
           }
         }
       }
@@ -1114,6 +1331,7 @@
         peakBeltRatio: Number(this.peakBeltRatio.toFixed(2)),
         liveDiffBias: Number(this.liveDiffBias.toFixed(2)),
         liveAdjustCount: this.liveAdjustCount,
+        freezeTimer: Number(this.freezeTimer.toFixed(2)),
         mercyActive: this.mercyActive
       };
     }

@@ -60,9 +60,13 @@
     btnMagnet: document.getElementById('btnMagnet'),
     btnShuffle: document.getElementById('btnShuffle'),
     btnWand: document.getElementById('btnWand'),
+    btnFreeze: document.getElementById('btnFreeze'),
+    btnHammer: document.getElementById('btnHammer'),
     badgeMagnet: document.getElementById('badgeMagnet'),
     badgeShuffle: document.getElementById('badgeShuffle'),
     badgeWand: document.getElementById('badgeWand'),
+    badgeFreeze: document.getElementById('badgeFreeze'),
+    badgeHammer: document.getElementById('badgeHammer'),
     dlgSettings: document.getElementById('dlgSettings'),
     btnSettingsClose: document.getElementById('btnSettingsClose'),
     toggleSfx: document.getElementById('toggleSfx'),
@@ -98,7 +102,7 @@
     activeChapter: 0, // 0 => 1..20, 1 => 21..40, 2 => 41..60, 3 => 61..80, 4 => 81..100
     stars: {},
     coins: 240,
-    boosters: { magnet: 3, shuffle: 3, wand: 3 },
+    boosters: { magnet: 3, shuffle: 3, wand: 3, freeze: 3, hammer: 3 },
     sfx: true,
     music: true,
     seenTips: {},
@@ -114,7 +118,7 @@
     if (typeof raw.activeChapter === 'number') state.activeChapter = Math.max(0, Math.min(4, raw.activeChapter));
     if (raw.stars && typeof raw.stars === 'object') state.stars = raw.stars;
     if (typeof raw.coins === 'number') state.coins = raw.coins;
-    if (raw.boosters && typeof raw.boosters === 'object') state.boosters = Object.assign({ magnet: 3, shuffle: 3, wand: 3 }, raw.boosters);
+    if (raw.boosters && typeof raw.boosters === 'object') state.boosters = Object.assign({ magnet: 3, shuffle: 3, wand: 3, freeze: 3, hammer: 3 }, raw.boosters);
     if (typeof raw.sfx === 'boolean') state.sfx = raw.sfx;
     if (typeof raw.music === 'boolean') state.music = raw.music;
     if (raw.seenTips && typeof raw.seenTips === 'object') state.seenTips = raw.seenTips;
@@ -168,7 +172,13 @@
     el.starTotalPill.textContent = `★ ${totalStars} / ${Levels.MAX_LEVELS * 3}`;
     el.bestStats.textContent = `Best Streak: ${state.bestCombo} • Total Cleared: ${state.totalCleared}`;
 
-    for (const [k, badge] of [['magnet', el.badgeMagnet], ['shuffle', el.badgeShuffle], ['wand', el.badgeWand]]) {
+    for (const [k, badge] of [
+      ['magnet', el.badgeMagnet],
+      ['shuffle', el.badgeShuffle],
+      ['wand', el.badgeWand],
+      ['freeze', el.badgeFreeze],
+      ['hammer', el.badgeHammer]
+    ]) {
       const cnt = state.boosters[k] || 0;
       if (cnt > 0) { badge.textContent = String(cnt); badge.classList.remove('coin'); }
       else { badge.textContent = `◆${BOOSTER_COST}`; badge.classList.add('coin'); }
@@ -442,6 +452,8 @@
     if (type === 'magnet') used = engine.useMagnet();
     else if (type === 'shuffle') used = engine.useShuffle();
     else if (type === 'wand') used = engine.useWand();
+    else if (type === 'freeze') used = engine.useFreeze();
+    else if (type === 'hammer') used = engine.useHammer();
 
     if (!used) { audio.playLocked(); return; }
     if (have > 0) state.boosters[type] = have - 1;
@@ -507,12 +519,16 @@
   el.btnMagnet.addEventListener('click', () => tryBooster('magnet'));
   el.btnShuffle.addEventListener('click', () => tryBooster('shuffle'));
   el.btnWand.addEventListener('click', () => tryBooster('wand'));
+  el.btnFreeze.addEventListener('click', () => tryBooster('freeze'));
+  el.btnHammer.addEventListener('click', () => tryBooster('hammer'));
 
   window.addEventListener('keydown', (e) => {
     if (el.dlgSettings.open || el.dlgTip.open || el.dlgWin.open || el.dlgRevive.open || el.playView.hidden) return;
     if (e.key === '1') tryBooster('magnet');
     else if (e.key === '2') tryBooster('shuffle');
     else if (e.key === '3') tryBooster('wand');
+    else if (e.key === '4') tryBooster('freeze');
+    else if (e.key === '5') tryBooster('hammer');
     else if (e.key.toLowerCase() === 'r') startStage(engine.levelNum);
     else if (e.key.toLowerCase() === 'm') el.btnMute.click();
   });

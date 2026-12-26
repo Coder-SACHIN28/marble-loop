@@ -498,11 +498,16 @@
       const bx = bt.cx - bt.w / 2, by = bt.cy - bt.h / 2;
       const occ = engine.getBeltOccupiedCount();
       const danger = occ >= CONVEYOR_SLOTS - 4;
-      const turbo = engine.speedMultiplier > 1.22;
+      const frozen = engine.freezeTimer > 0;
+      const turbo = !frozen && engine.speedMultiplier > 1.22;
 
       ctx.save();
-      // Turbo warm golden aura around track when draining fast!
-      if (turbo) {
+      // Cryo-Freeze icy glow or Turbo warm golden aura around track!
+      if (frozen) {
+        roundRect(ctx, bx - 5, by - 5, bt.w + 10, bt.h + 10, bt.r + 5);
+        ctx.fillStyle = `rgba(110, 232, 255, ${0.22 + 0.1 * Math.sin(engine.elapsed * 8)})`;
+        ctx.fill();
+      } else if (turbo) {
         roundRect(ctx, bx - 4, by - 4, bt.w + 8, bt.h + 8, bt.r + 4);
         ctx.fillStyle = `rgba(255, 204, 51, ${0.18 + 0.14 * Math.sin(engine.elapsed * 14)})`;
         ctx.fill();
@@ -516,7 +521,11 @@
       // Sleek metallic track housing
       roundRect(ctx, bx, by, bt.w, bt.h, bt.r);
       const mg = ctx.createLinearGradient(0, by, 0, by + bt.h);
-      if (danger) {
+      if (frozen) {
+        mg.addColorStop(0, '#8fefff');
+        mg.addColorStop(0.5, '#27a3d4');
+        mg.addColorStop(1, '#126491');
+      } else if (danger) {
         const pulse = Math.sin(engine.elapsed * 12) > 0;
         mg.addColorStop(0, pulse ? '#ff8b9e' : '#556985');
         mg.addColorStop(1, pulse ? '#d92647' : '#314259');
@@ -528,7 +537,7 @@
       ctx.fillStyle = mg;
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = turbo ? '#ffe169' : '#f2f7ff';
+      ctx.strokeStyle = frozen ? '#d8fbff' : turbo ? '#ffe169' : '#f2f7ff';
       ctx.stroke();
 
       // Center guide rail with animated scrolling chevrons synced to exact belt speed!
@@ -536,11 +545,11 @@
       const railX = bt.cx - sw / 2;
       ctx.save();
       roundRect(ctx, railX, bt.cy - 6.5, sw, 13, 6.5);
-      ctx.fillStyle = turbo ? '#ffd659' : '#e0eaf7';
+      ctx.fillStyle = frozen ? '#cbf8ff' : turbo ? '#ffd659' : '#e0eaf7';
       ctx.fill();
       ctx.clip();
       const shift = (engine.beltOffset * 18) % 28;
-      ctx.strokeStyle = turbo ? 'rgba(186, 98, 0, 0.65)' : 'rgba(54, 82, 125, 0.42)';
+      ctx.strokeStyle = frozen ? 'rgba(12, 114, 158, 0.6)' : turbo ? 'rgba(186, 98, 0, 0.65)' : 'rgba(54, 82, 125, 0.42)';
       ctx.lineWidth = 2.4;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -573,8 +582,20 @@
         ctx.stroke();
       }
 
-      // Live capacity badge + Turbo badge when speeding up!
-      if (turbo) {
+      // Live capacity badge + Cryo-Freeze countdown pill OR Turbo pill!
+      if (frozen) {
+        roundRect(ctx, bx + 6, by - 14, 62, 19, 9.5);
+        ctx.fillStyle = '#0ea5d8';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#dffbff';
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 10px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`❄ ${engine.freezeTimer.toFixed(1)}s`, bx + 37, by - 4);
+      } else if (turbo) {
         roundRect(ctx, bx + 6, by - 14, 58, 19, 9.5);
         ctx.fillStyle = '#ff9811';
         ctx.fill();
@@ -618,17 +639,17 @@
           ctx.fill();
           ctx.restore();
         }
-        // Visible squash-and-stretch bounce deformation on wall/slope/marble impact!
-        if (b.squash > 0.02) {
-          const sq = Math.sin(b.squash * Math.PI) * 0.19;
+        // Damped harmonic spring squash-and-stretch + real rolling spin!
+        if (Math.abs(b.squash || 0) > 0.015) {
+          const sq = Math.max(-0.14, Math.min(0.20, b.squash * 0.19));
           ctx.save();
           ctx.translate(b.x, b.y);
           ctx.rotate(b.squashAngle || 0);
-          ctx.scale(1 - sq, 1 + sq * 0.85);
-          this._drawMarble(ctx, 0, 0, b.r, col);
+          ctx.scale(1 - sq, 1 + sq * 0.88);
+          this._drawMarble(ctx, 0, 0, b.r, col, (b.angle || 0) - (b.squashAngle || 0));
           ctx.restore();
         } else {
-          this._drawMarble(ctx, b.x, b.y, b.r, col);
+          this._drawMarble(ctx, b.x, b.y, b.r, col, b.angle || 0);
         }
       }
     }
@@ -639,7 +660,8 @@
         if (!b || b.incoming) continue;
         const p = slotToPoint(L, i + engine.beltOffset);
         const bounceScale = b.settle > 0 ? 1 + Math.sin(b.settle * Math.PI) * 0.14 : 1;
-        this._drawMarble(ctx, p.x, p.y - 1, L.ballR * 1.0 * bounceScale, PALETTE[b.color] || PALETTE.R);
+        const rollAngle = (engine.beltOffset + i * 0.7) * 1.45;
+        this._drawMarble(ctx, p.x, p.y - 1, L.ballR * 1.0 * bounceScale, PALETTE[b.color] || PALETTE.R, rollAngle);
       }
     }
 
@@ -786,7 +808,7 @@
       ctx.restore();
     }
 
-    _drawMarble(ctx, x, y, r, col) {
+    _drawMarble(ctx, x, y, r, col, spinAngle = null) {
       ctx.beginPath();
       ctx.arc(x, y + r * 0.2, r * 0.95, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -801,6 +823,16 @@
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = g;
       ctx.fill();
+
+      // Delicate rotating glass caustic glint so rolling motion feels tangible!
+      if (spinAngle !== null && r >= 8.5) {
+        const ox = Math.cos(spinAngle) * r * 0.44;
+        const oy = Math.sin(spinAngle) * r * 0.44;
+        ctx.beginPath();
+        ctx.arc(x + ox, y + oy, r * 0.16, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fill();
+      }
 
       ctx.beginPath();
       ctx.arc(x - r * 0.3, y - r * 0.32, r * 0.25, 0, Math.PI * 2);
