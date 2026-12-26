@@ -16,6 +16,14 @@
     ctx.closePath();
   }
 
+  const THEMES = {
+    royal: { beltTop: '#6a82a6', beltMid: '#415573', beltBot: '#283850', rim: '#f2f7ff', rail: '#e0eaf7', hopperMid: '#cfe0ff', hopperBot: '#b0cbff' },
+    candy: { beltTop: '#e87ab8', beltMid: '#b53f8a', beltBot: '#7a205c', rim: '#ffe6f4', rail: '#ffd6ec', hopperMid: '#ffd6ee', hopperBot: '#ffb3df' },
+    ocean: { beltTop: '#3cb9c9', beltMid: '#157c96', beltBot: '#0b4b63', rim: '#e0fbff', rail: '#c9f6ff', hopperMid: '#c7f0ff', hopperBot: '#94ddf5' },
+    neon:  { beltTop: '#5b5ce6', beltMid: '#2e2b8c', beltBot: '#181452', rim: '#52ffdf', rail: '#b5fff1', hopperMid: '#d8d9ff', hopperBot: '#a9b4ff' },
+    gold:  { beltTop: '#e5b84b', beltMid: '#a87816', beltBot: '#6b4908', rim: '#fff4c9', rail: '#ffeaa1', hopperMid: '#ffefbd', hopperBot: '#ffd980' }
+  };
+
   class CanvasRenderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -24,6 +32,7 @@
       this.offsetX = 0;
       this.offsetY = 0;
       this.hoverCell = null;
+      this.themeId = 'royal';
       this.dpr = 1;
       this.cssW = 1;
       this.cssH = 1;
@@ -127,10 +136,11 @@
       ctx.shadowColor = 'rgba(10, 26, 70, 0.34)';
       ctx.shadowBlur = 18;
       ctx.shadowOffsetY = 8;
+      const th = THEMES[this.themeId] || THEMES.royal;
       const outer = ctx.createLinearGradient(0, b.y, 0, L.funnelY);
       outer.addColorStop(0, '#eef5ff');
-      outer.addColorStop(0.5, '#cfe0ff');
-      outer.addColorStop(1, '#b0cbff');
+      outer.addColorStop(0.5, th.hopperMid);
+      outer.addColorStop(1, th.hopperBot);
       ctx.fillStyle = outer;
       ctx.fill();
       ctx.shadowColor = 'transparent';
@@ -543,22 +553,23 @@
       ctx.fillStyle = 'rgba(18, 42, 92, 0.28)';
       ctx.fill();
 
+      const th = THEMES[this.themeId] || THEMES.royal;
       // Sleek metallic track housing
       roundRect(ctx, bx, by, bt.w, bt.h, bt.r);
       const mg = ctx.createLinearGradient(0, by, 0, by + bt.h);
       if (danger) {
         const pulse = Math.sin(engine.elapsed * 12) > 0;
-        mg.addColorStop(0, pulse ? '#ff8b9e' : '#556985');
-        mg.addColorStop(1, pulse ? '#d92647' : '#314259');
+        mg.addColorStop(0, pulse ? '#ff8b9e' : th.beltTop);
+        mg.addColorStop(1, pulse ? '#d92647' : th.beltBot);
       } else {
-        mg.addColorStop(0, '#6a82a6');
-        mg.addColorStop(0.5, '#415573');
-        mg.addColorStop(1, '#283850');
+        mg.addColorStop(0, th.beltTop);
+        mg.addColorStop(0.5, th.beltMid);
+        mg.addColorStop(1, th.beltBot);
       }
       ctx.fillStyle = mg;
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = turbo ? '#ffe169' : '#f2f7ff';
+      ctx.strokeStyle = turbo ? '#ffe169' : th.rim;
       ctx.stroke();
 
       // Center guide rail with animated scrolling chevrons synced to exact belt speed!
@@ -566,7 +577,7 @@
       const railX = bt.cx - sw / 2;
       ctx.save();
       roundRect(ctx, railX, bt.cy - 6.5, sw, 13, 6.5);
-      ctx.fillStyle = turbo ? '#ffd659' : '#e0eaf7';
+      ctx.fillStyle = turbo ? '#ffd659' : th.rail;
       ctx.fill();
       ctx.clip();
       const shift = (engine.beltOffset * 18) % 28;

@@ -84,6 +84,14 @@
           <p class="map-subtitle" id="mapSubtitle">100 Stages • Showing 1–20 • Drag to Explore</p>
           <div class="map-meta-row">
             <span class="star-total-pill" id="starTotalPill" aria-label="Total stars earned">★ 0 / 300</span>
+            <button type="button" class="meta-chip" id="btnDailyBonus" aria-label="Daily bonus chest">🎁 Daily</button>
+            <button type="button" class="meta-chip" id="btnDailyStage" aria-label="Play daily challenge stage">📅 Daily Stage</button>
+            <button type="button" class="meta-chip" id="btnThemes" aria-label="Open marble and belt themes">🎨 Themes</button>
+            <button type="button" class="meta-chip" id="btnBadges" aria-label="View achievement badges">🏆 Badges</button>
+          </div>
+          <div class="milestone-wrap" aria-label="Next theme star milestone">
+            <div class="milestone-track"><div class="milestone-fill" id="milestoneFill"></div></div>
+            <span class="milestone-label" id="milestoneLabel">Next Theme: Candy Pop (★ 0 / 15)</span>
           </div>
           <div class="chapter-strip" id="chapterStrip" role="tablist" aria-label="Stage chapters"></div>
         </div>
@@ -230,7 +238,9 @@
       <div class="dlg-body win-body">
         <div class="win-stars" id="winStars" aria-label="Stars earned">★★★</div>
         <p class="win-sub" id="winSub">Stage 1 Complete</p>
+        <p class="win-pb" id="winPb" hidden>⚡ New Personal Best!</p>
         <p class="win-hint" id="winStarHint">Master Clear!</p>
+        <div class="win-records" id="winRecords">Time: 0.0s • Best Combo: 0</div>
         <div class="win-reward" id="winReward">+80 ◆ Tokens</div>
         <button type="button" class="cta-play" id="btnNextLevel" autofocus>Next Stage</button>
         <button type="button" class="btn-link" id="btnWinMap">Back to Map</button>
@@ -259,11 +269,48 @@
     </div>
   </dialog>
 
-  <script src="./sdk.js?v=15"></script>
-  <script src="./audio.js?v=15"></script>
-  <script src="./levels.js?v=16"></script>
-  <script src="./engine.js?v=16"></script>
-  <script src="./renderer.js?v=15"></script>
-  <script src="./app.js?v=16"></script>
+  <!-- Themes Modal (Unlockable via Stars — ZERO paywalls!) -->
+  <dialog id="dlgThemes" aria-labelledby="themesTitle">
+    <div class="dlg-card">
+      <div class="dlg-header">
+        <h1 id="themesTitle">🎨 Themes</h1>
+        <button type="button" class="dlg-close" id="btnThemesClose" aria-label="Close themes">✕</button>
+      </div>
+      <div class="dlg-body theme-grid" id="themeGrid"></div>
+    </div>
+  </dialog>
+
+  <!-- Achievements & Badges Modal -->
+  <dialog id="dlgBadges" aria-labelledby="badgesTitle">
+    <div class="dlg-card">
+      <div class="dlg-header">
+        <h1 id="badgesTitle">🏆 Badges</h1>
+        <button type="button" class="dlg-close" id="btnBadgesClose" aria-label="Close badges">✕</button>
+      </div>
+      <div class="dlg-body badge-list" id="badgeList"></div>
+    </div>
+  </dialog>
+
+  <!-- Friendly Reward Toast Modal (Daily Bonus / Chapter Chest) -->
+  <dialog id="dlgReward" aria-labelledby="rewardTitle">
+    <div class="dlg-card">
+      <div class="win-ribbon">
+        <h1 id="rewardTitle">🎁 BONUS!</h1>
+      </div>
+      <div class="dlg-body win-body">
+        <div class="reward-big-icon" id="rewardIcon" aria-hidden="true">🎁</div>
+        <p class="win-sub" id="rewardMsg">Daily Gift Claimed!</p>
+        <div class="win-reward" id="rewardPill">+50 ◆ Tokens</div>
+        <button type="button" class="cta-play btn-compact" id="btnRewardOk" autofocus>Awesome!</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="./sdk.js?v=17"></script>
+  <script src="./audio.js?v=17"></script>
+  <script src="./levels.js?v=17"></script>
+  <script src="./engine.js?v=17"></script>
+  <script src="./renderer.js?v=17"></script>
+  <script src="./app.js?v=17"></script>
 </body>
 </html>

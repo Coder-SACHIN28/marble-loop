@@ -46,6 +46,13 @@
     mapScroll: document.getElementById('mapScroll'),
     mapSubtitle: document.getElementById('mapSubtitle'),
     starTotalPill: document.getElementById('starTotalPill'),
+    btnDailyBonus: document.getElementById('btnDailyBonus'),
+    btnDailyStage: document.getElementById('btnDailyStage'),
+    btnThemes: document.getElementById('btnThemes'),
+    btnBadges: document.getElementById('btnBadges'),
+    milestoneFill: document.getElementById('milestoneFill'),
+    milestoneLabel: document.getElementById('milestoneLabel'),
+    gameStage: document.getElementById('gameStage'),
     chapterStrip: document.getElementById('chapterStrip'),
     mapTrack: document.getElementById('mapTrack'),
     mapPathSvg: document.getElementById('mapPathSvg'),
@@ -86,10 +93,24 @@
     dlgWin: document.getElementById('dlgWin'),
     winStars: document.getElementById('winStars'),
     winSub: document.getElementById('winSub'),
+    winPb: document.getElementById('winPb'),
     winStarHint: document.getElementById('winStarHint'),
+    winRecords: document.getElementById('winRecords'),
     winReward: document.getElementById('winReward'),
     btnNextLevel: document.getElementById('btnNextLevel'),
     btnWinMap: document.getElementById('btnWinMap'),
+    dlgThemes: document.getElementById('dlgThemes'),
+    btnThemesClose: document.getElementById('btnThemesClose'),
+    themeGrid: document.getElementById('themeGrid'),
+    dlgBadges: document.getElementById('dlgBadges'),
+    btnBadgesClose: document.getElementById('btnBadgesClose'),
+    badgeList: document.getElementById('badgeList'),
+    dlgReward: document.getElementById('dlgReward'),
+    rewardTitle: document.getElementById('rewardTitle'),
+    rewardIcon: document.getElementById('rewardIcon'),
+    rewardMsg: document.getElementById('rewardMsg'),
+    rewardPill: document.getElementById('rewardPill'),
+    btnRewardOk: document.getElementById('btnRewardOk'),
     dlgRevive: document.getElementById('dlgRevive'),
     reviveDesc: document.getElementById('reviveDesc'),
     btnReviveClose: document.getElementById('btnReviveClose'),
@@ -110,8 +131,75 @@
     bestCombo: 0,
     totalCleared: 0,
     levelRetries: {}, // silent per-level retry counter (10+ activates invisible mercy!)
-    profile: Levels.defaultPlayerProfile()
+    profile: Levels.defaultPlayerProfile(),
+    theme: 'royal',
+    daily: { lastClaimDate: '', totalClaimed: 0 },
+    dailyStageDone: '',
+    claimedChapters: {},
+    badges: {},
+    bestTimes: {}
   };
+
+  const THEME_DEFS = [
+    { id: 'royal', name: 'Royal Blue', reqStars: 0, grad: 'linear-gradient(135deg,#3b7be0,#1d4388)' },
+    { id: 'candy', name: 'Candy Pop', reqStars: 15, grad: 'linear-gradient(135deg,#f05ca8,#7c1c57)' },
+    { id: 'ocean', name: 'Ocean Crystal', reqStars: 40, grad: 'linear-gradient(135deg,#1cc6db,#09445c)' },
+    { id: 'neon', name: 'Neon Glow', reqStars: 75, grad: 'linear-gradient(135deg,#5b5ce6,#181452)' },
+    { id: 'gold', name: 'Royal Gold', reqStars: 120, grad: 'linear-gradient(135deg,#ffd24c,#6b4908)' }
+  ];
+
+  const BADGE_DEFS = [
+    { id: 'first_win', icon: '🎯', title: 'First Loop', desc: 'Clear Stage 1' },
+    { id: 'combo_king', icon: '🔥', title: 'Combo King', desc: 'Hit an 8+ combo streak' },
+    { id: 'pure_skill', icon: '✨', title: 'Pure Skill', desc: 'Win a stage with 0 power-ups & 0 revives' },
+    { id: 'star_collector', icon: '⭐', title: 'Star Seeker', desc: 'Collect 30 total stars' },
+    { id: 'chapter_champ', icon: '👑', title: 'Chapter Champ', desc: 'Clear all 20 stages in any chapter' },
+    { id: 'master_100', icon: '💎', title: 'Star Legend', desc: 'Collect 100 total stars' }
+  ];
+
+  const DAILY_GIFTS = [
+    { coins: 50, booster: null, label: 'Welcome Gift' },
+    { coins: 75, booster: null, label: 'Friendly Check-In' },
+    { coins: 100, booster: null, label: 'Playful Bonus' },
+    { coins: 125, booster: 'vacuum', label: 'Mega Gift + 1 Vacuum!' }
+  ];
+
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function getTotalStars() {
+    return Object.values(state.stars).reduce((s, v) => s + (Number(v) || 0), 0);
+  }
+  function applyTheme(id) {
+    const valid = THEME_DEFS.some((t) => t.id === id) ? id : 'royal';
+    state.theme = valid;
+    if (el.gameStage) el.gameStage.setAttribute('data-theme', valid);
+    renderer.themeId = valid;
+  }
+  function showRewardModal(icon, title, msg, pill) {
+    el.rewardIcon.textContent = icon;
+    el.rewardTitle.textContent = title;
+    el.rewardMsg.textContent = msg;
+    el.rewardPill.textContent = pill;
+    if (!el.dlgReward.open) el.dlgReward.showModal();
+  }
+  function isChapterComplete(chIdx) {
+    const a = chIdx * Levels.CHAPTER_SIZE + 1;
+    const b = Math.min(Levels.MAX_LEVELS, a + Levels.CHAPTER_SIZE - 1);
+    for (let l = a; l <= b; l++) if (!state.stars[l]) return false;
+    return true;
+  }
+  function checkAndUnlockBadges(ctx = {}) {
+    const totalStars = getTotalStars();
+    const unlock = (id) => { if (!state.badges[id]) state.badges[id] = true; };
+    if (state.totalCleared >= 1) unlock('first_win');
+    if ((ctx.maxCombo || state.bestCombo) >= 8) unlock('combo_king');
+    if (ctx.won && ctx.boostersUsed === 0 && ctx.revivesUsed === 0) unlock('pure_skill');
+    if (totalStars >= 30) unlock('star_collector');
+    if (totalStars >= 100) unlock('master_100');
+    for (let ch = 0; ch < 5; ch++) if (isChapterComplete(ch)) unlock('chapter_champ');
+  }
 
   let winTimer = null;
   let sessionMutated = false;
@@ -206,6 +294,34 @@
         enabled: rp.enabled !== false
       };
     }
+    if (typeof raw.theme === 'string' && THEME_DEFS.some((t) => t.id === raw.theme)) state.theme = raw.theme;
+    if (isPlainObj(raw.daily)) {
+      state.daily = {
+        lastClaimDate: typeof raw.daily.lastClaimDate === 'string' ? raw.daily.lastClaimDate.slice(0, 10) : '',
+        totalClaimed: clampInt(raw.daily.totalClaimed, 0, 99999, 0)
+      };
+    }
+    if (typeof raw.dailyStageDone === 'string') state.dailyStageDone = raw.dailyStageDone.slice(0, 10);
+    if (isPlainObj(raw.claimedChapters)) {
+      const cc = {};
+      for (let ch = 0; ch < 5; ch++) if (raw.claimedChapters[ch]) cc[ch] = true;
+      state.claimedChapters = cc;
+    }
+    if (isPlainObj(raw.badges)) {
+      const cb = {};
+      for (const bd of BADGE_DEFS) if (raw.badges[bd.id]) cb[bd.id] = true;
+      state.badges = cb;
+    }
+    if (isPlainObj(raw.bestTimes)) {
+      const bt = {};
+      for (const [k, v] of Object.entries(raw.bestTimes)) {
+        const lvl = Number(k), sec = Number(v);
+        if (Number.isInteger(lvl) && lvl >= 1 && lvl <= Levels.MAX_LEVELS && Number.isFinite(sec) && sec > 0 && sec < 9999) {
+          bt[lvl] = Number(sec.toFixed(1));
+        }
+      }
+      state.bestTimes = bt;
+    }
   }
 
   const persist = () => { sessionMutated = true; sdk.saveData(state); };
@@ -232,10 +348,38 @@
   function syncHud() {
     el.coinCount.textContent = String(state.coins);
     const startBtnLvl = DEV_UNLOCK_ALL ? (state.activeChapter * Levels.CHAPTER_SIZE + 1) : state.unlockedLevel;
-    el.levelBadge.textContent = `Stage ${el.playView.hidden ? startBtnLvl : engine.levelNum}`;
+    el.levelBadge.textContent = (!el.playView.hidden && engine.isDaily)
+      ? 'Daily Stage'
+      : `Stage ${el.playView.hidden ? startBtnLvl : engine.levelNum}`;
     el.btnPlayNext.textContent = DEV_UNLOCK_ALL
       ? `Play Stage ${startBtnLvl} (All Unlocked)`
       : `Play Stage ${Math.min(Levels.MAX_LEVELS, state.unlockedLevel)}`;
+
+    // Sync active theme visuals
+    const thDef = THEME_DEFS.find((t) => t.id === state.theme) || THEME_DEFS[0];
+    const totalStarsNow = getTotalStars();
+    applyTheme(totalStarsNow >= thDef.reqStars ? state.theme : 'royal');
+
+    // Daily Bonus & Daily Stage chip states (zero guilt — never resets!)
+    const today = todayKey();
+    const dailyReady = state.daily.lastClaimDate !== today;
+    el.btnDailyBonus.textContent = dailyReady ? '🎁 Daily' : '✓ Daily';
+    el.btnDailyBonus.classList.toggle('ready', dailyReady);
+    el.btnDailyBonus.classList.toggle('claimed', !dailyReady);
+
+    const dsDone = state.dailyStageDone === today;
+    el.btnDailyStage.textContent = dsDone ? '✓ Daily Done' : '📅 Daily Stage';
+    el.btnDailyStage.classList.toggle('ready', !dsDone);
+
+    // Next-Theme Star Milestone Progress Bar
+    const nextTh = THEME_DEFS.find((t) => totalStarsNow < t.reqStars);
+    if (nextTh) {
+      el.milestoneFill.style.width = `${Math.min(100, Math.round((totalStarsNow / nextTh.reqStars) * 100))}%`;
+      el.milestoneLabel.textContent = `Next Theme: ${nextTh.name} (★ ${totalStarsNow} / ${nextTh.reqStars})`;
+    } else {
+      el.milestoneFill.style.width = '100%';
+      el.milestoneLabel.textContent = `All 5 Themes Unlocked! ★ ${totalStarsNow} / ${Levels.MAX_LEVELS * 3}`;
+    }
 
     const anyOn = state.sfx || state.music;
     el.btnMute.setAttribute('aria-pressed', String(!anyOn));
@@ -326,15 +470,41 @@
     `;
 
     el.mapNodes.innerHTML = '';
-    // Next-chapter preview pill at the top of the 20-level map!
-    const capTag = document.createElement('div');
-    capTag.className = 'map-endless-badge';
-    capTag.style.left = `${w / 2}px`;
-    capTag.style.top = `46px`;
-    capTag.textContent = toLvl < Levels.MAX_LEVELS
-      ? `Clear ${toLvl} → Unlock ${toLvl + 1}–${Math.min(Levels.MAX_LEVELS, toLvl + chSize)}`
-      : '★ Grand Finale (Stage 100) ★';
-    el.mapNodes.appendChild(capTag);
+    // Chapter milestone chest button at top of completed chapters!
+    const chComplete = isChapterComplete(state.activeChapter);
+    if (chComplete && !state.claimedChapters[state.activeChapter]) {
+      const chestBtn = document.createElement('button');
+      chestBtn.type = 'button';
+      chestBtn.className = 'chapter-chest-btn';
+      chestBtn.style.left = `${w / 2}px`;
+      chestBtn.style.top = `46px`;
+      chestBtn.textContent = `🎁 Claim Ch.${state.activeChapter + 1} Chest (+150 ◆)`;
+      chestBtn.addEventListener('click', () => {
+        const ch = state.activeChapter;
+        if (state.claimedChapters[ch]) return;
+        state.claimedChapters[ch] = true;
+        state.coins += 150;
+        for (const k of ['magnet', 'shuffle', 'wand', 'vacuum', 'hammer']) {
+          state.boosters[k] = (state.boosters[k] || 0) + 1;
+        }
+        checkAndUnlockBadges({});
+        audio.unlock(); audio.playWin();
+        persist(); syncHud(); renderMap();
+        showRewardModal('🏆', 'CHAPTER CHEST!', `Chapter ${ch + 1} Mastered!`, '+150 ◆ & +1 Every Power!');
+      });
+      el.mapNodes.appendChild(chestBtn);
+    } else {
+      const capTag = document.createElement('div');
+      capTag.className = 'map-endless-badge';
+      capTag.style.left = `${w / 2}px`;
+      capTag.style.top = `46px`;
+      capTag.textContent = chComplete
+        ? `✓ Chapter ${state.activeChapter + 1} Chest Claimed`
+        : toLvl < Levels.MAX_LEVELS
+          ? `Clear ${toLvl} → Unlock ${toLvl + 1}–${Math.min(Levels.MAX_LEVELS, toLvl + chSize)}`
+          : '★ Grand Finale (Stage 100) ★';
+      el.mapNodes.appendChild(capTag);
+    }
 
     for (const p of pts) {
       const btn = document.createElement('button');
@@ -475,42 +645,78 @@
     sdk.gameplayStop();
     audio.playWin();
     const { stars: earned, hint } = computeStars(engine.revivedOnce, engine.boostersUsed, maxCombo || 0, engine.peakBeltRatio);
-    const reward = STAR_REWARDS[earned] || 30;
-    const prev = state.stars[lvl] || 0;
-    state.stars[lvl] = Math.max(prev, earned);
-    if (lvl >= state.unlockedLevel && lvl < Levels.MAX_LEVELS) state.unlockedLevel = lvl + 1;
-    state.coins += reward;
-    state.bestCombo = Math.max(state.bestCombo, maxCombo || 0);
-    state.totalCleared++;
-    // Silently update invisible Adaptive AI profile
-    state.profile = Levels.updatePlayerProfile(state.profile, {
-      levelNum: lvl,
-      won: true,
-      boostersUsed: engine.boostersUsed,
-      revivesUsed: engine.revivesUsed,
-      peakBeltRatio: engine.peakBeltRatio,
-      maxCombo: maxCombo || 0,
-      avgTapInterval: engine.avgTapInterval
-    });
-    persist();
-    syncHud();
+    const clearSec = Number(engine.elapsed.toFixed(1));
+    let reward = STAR_REWARDS[earned] || 30;
+    let isPb = false;
 
-    if (lvl % 5 === 0) sdk.happytime();
-
-    el.winStars.textContent = '★'.repeat(earned) + '☆'.repeat(3 - earned);
-    el.winStarHint.textContent = hint;
-    if (lvl >= Levels.MAX_LEVELS) {
-      el.winSub.textContent = 'All 100 Stages Mastered!';
-      el.btnNextLevel.textContent = 'Replay Stage 100';
-    } else if (lvl % Levels.CHAPTER_SIZE === 0) {
-      el.winSub.textContent = `Chapter Cleared! Stages ${lvl + 1}–${Math.min(Levels.MAX_LEVELS, lvl + Levels.CHAPTER_SIZE)} Unlocked!`;
-      el.btnNextLevel.textContent = `Play Stage ${lvl + 1}`;
+    if (engine.isDaily) {
+      const today = todayKey();
+      const firstToday = state.dailyStageDone !== today;
+      if (firstToday) {
+        state.dailyStageDone = today;
+        reward = 120;
+        state.boosters.vacuum = (state.boosters.vacuum || 0) + 1;
+      } else {
+        reward = 25;
+      }
+      state.coins += reward;
+      state.bestCombo = Math.max(state.bestCombo, maxCombo || 0);
+      state.totalCleared++;
+      checkAndUnlockBadges({ won: true, maxCombo: maxCombo || 0, boostersUsed: engine.boostersUsed, revivesUsed: engine.revivesUsed });
+      persist(); syncHud();
+      el.winStars.textContent = '★'.repeat(earned) + '☆'.repeat(3 - earned);
+      el.winSub.textContent = firstToday ? 'Daily Challenge Complete!' : 'Daily Replay Complete!';
+      el.winPb.hidden = !firstToday;
+      el.winPb.textContent = '🎁 +1 Vacuum Bonus!';
+      el.winStarHint.textContent = firstToday ? 'Come back tomorrow for a fresh Daily Stage!' : 'Fresh challenge unlocks tomorrow!';
+      el.winRecords.textContent = `Time: ${clearSec.toFixed(1)}s • Best Combo: ${maxCombo || 0}`;
+      el.winReward.textContent = `+${reward} ◆ Tokens`;
+      el.btnNextLevel.textContent = 'Back to Map';
     } else {
-      el.winSub.textContent = `Stage ${lvl} Complete!`;
-      el.btnNextLevel.textContent = 'Next Stage';
+      const prev = state.stars[lvl] || 0;
+      state.stars[lvl] = Math.max(prev, earned);
+      if (lvl >= state.unlockedLevel && lvl < Levels.MAX_LEVELS) state.unlockedLevel = lvl + 1;
+      const prevBest = state.bestTimes[lvl];
+      if (!prevBest || clearSec < prevBest) {
+        state.bestTimes[lvl] = clearSec;
+        isPb = !!prevBest;
+      }
+      state.coins += reward;
+      state.bestCombo = Math.max(state.bestCombo, maxCombo || 0);
+      state.totalCleared++;
+      // Silently update invisible Adaptive AI profile
+      state.profile = Levels.updatePlayerProfile(state.profile, {
+        levelNum: lvl,
+        won: true,
+        boostersUsed: engine.boostersUsed,
+        revivesUsed: engine.revivesUsed,
+        peakBeltRatio: engine.peakBeltRatio,
+        maxCombo: maxCombo || 0,
+        avgTapInterval: engine.avgTapInterval
+      });
+      checkAndUnlockBadges({ won: true, maxCombo: maxCombo || 0, boostersUsed: engine.boostersUsed, revivesUsed: engine.revivesUsed });
+      persist();
+      syncHud();
+      if (lvl % 5 === 0) sdk.happytime();
+
+      el.winStars.textContent = '★'.repeat(earned) + '☆'.repeat(3 - earned);
+      el.winPb.hidden = !isPb;
+      el.winPb.textContent = '⚡ New Personal Best!';
+      el.winStarHint.textContent = hint;
+      el.winRecords.textContent = `Time: ${clearSec.toFixed(1)}s${state.bestTimes[lvl] ? ` (Best: ${state.bestTimes[lvl].toFixed(1)}s)` : ''} • Combo: ${maxCombo || 0}`;
+      if (lvl >= Levels.MAX_LEVELS) {
+        el.winSub.textContent = 'All 100 Stages Mastered!';
+        el.btnNextLevel.textContent = 'Replay Stage 100';
+      } else if (lvl % Levels.CHAPTER_SIZE === 0) {
+        el.winSub.textContent = `Chapter Cleared! Stages ${lvl + 1}–${Math.min(Levels.MAX_LEVELS, lvl + Levels.CHAPTER_SIZE)} Unlocked!`;
+        el.btnNextLevel.textContent = `Play Stage ${lvl + 1}`;
+      } else {
+        el.winSub.textContent = `Stage ${lvl} Complete!`;
+        el.btnNextLevel.textContent = 'Next Stage';
+      }
+      el.winReward.textContent = `+${reward} ◆ Tokens`;
     }
-    el.winReward.textContent = `+${reward} ◆ Tokens`;
-    announce(`Stage ${lvl} cleared! ${earned} stars earned.`);
+    announce(`Stage cleared! ${earned} stars earned.`);
     if (winTimer) clearTimeout(winTimer);
     winTimer = setTimeout(() => {
       winTimer = null;
@@ -626,8 +832,101 @@
 
   el.btnNextLevel.addEventListener('click', () => {
     el.dlgWin.close();
+    if (engine.isDaily) { showMap(); return; }
     startStage(engine.levelNum >= Levels.MAX_LEVELS ? Levels.MAX_LEVELS : engine.levelNum + 1);
   });
+
+  // Daily Bonus Chest (Zero Guilt — never resets if you miss a day!)
+  el.btnDailyBonus.addEventListener('click', () => {
+    audio.unlock();
+    const today = todayKey();
+    if (state.daily.lastClaimDate === today) {
+      showRewardModal('✓', 'ALREADY CLAIMED', 'You already grabbed today’s gift! Come back anytime tomorrow — no pressure.', `Total Gifts: ${state.daily.totalClaimed}`);
+      return;
+    }
+    const idx = state.daily.totalClaimed % DAILY_GIFTS.length;
+    const gift = DAILY_GIFTS[idx];
+    state.daily.lastClaimDate = today;
+    state.daily.totalClaimed++;
+    state.coins += gift.coins;
+    if (gift.booster) state.boosters[gift.booster] = (state.boosters[gift.booster] || 0) + 1;
+    audio.playWin();
+    persist(); syncHud();
+    showRewardModal('🎁', 'DAILY GIFT!', `${gift.label} (Zero-guilt bonus!)`, gift.booster ? `+${gift.coins} ◆ & +1 Vacuum` : `+${gift.coins} ◆ Tokens`);
+  });
+
+  // Daily Challenge Stage
+  el.btnDailyStage.addEventListener('click', () => {
+    audio.unlock(); audio.playClick();
+    if (winTimer) { clearTimeout(winTimer); winTimer = null; }
+    const data = Levels.getDailyChallengeData(todayKey());
+    el.mapView.hidden = true;
+    el.playView.hidden = false;
+    acc = 0;
+    engine.loadLevel(0, null, 0, data);
+    renderer.resize();
+    syncHud();
+    sdk.gameplayStart();
+  });
+
+  // Themes Gallery Modal
+  function renderThemes() {
+    const totalStars = getTotalStars();
+    el.themeGrid.innerHTML = '';
+    for (const th of THEME_DEFS) {
+      const unlocked = totalStars >= th.reqStars;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.disabled = !unlocked;
+      btn.className = `theme-card${state.theme === th.id ? ' active' : ''}`;
+      btn.innerHTML = `
+        <span class="theme-swatch" style="background:${th.grad}"></span>
+        <span class="theme-name">${th.name}</span>
+        <span class="theme-sub">${unlocked ? (state.theme === th.id ? '✓ Equipped' : 'Tap to Equip') : `🔒 ${th.reqStars} ★`}</span>
+      `;
+      if (unlocked) {
+        btn.addEventListener('click', () => {
+          audio.unlock(); audio.playClick();
+          applyTheme(th.id);
+          persist(); renderThemes();
+        });
+      }
+      el.themeGrid.appendChild(btn);
+    }
+  }
+  el.btnThemes.addEventListener('click', () => {
+    audio.unlock(); audio.playClick();
+    renderThemes();
+    if (!el.dlgThemes.open) el.dlgThemes.showModal();
+  });
+  el.btnThemesClose.addEventListener('click', () => el.dlgThemes.close());
+
+  // Achievements / Badges Modal
+  function renderBadges() {
+    checkAndUnlockBadges({});
+    el.badgeList.innerHTML = '';
+    for (const b of BADGE_DEFS) {
+      const unlocked = !!state.badges[b.id];
+      const row = document.createElement('div');
+      row.className = `badge-row${unlocked ? ' unlocked' : ' locked'}`;
+      row.innerHTML = `
+        <span class="badge-icon">${b.icon}</span>
+        <div class="badge-info">
+          <div class="badge-title">${b.title}</div>
+          <div class="badge-desc">${b.desc}</div>
+        </div>
+        <span>${unlocked ? '✓' : '🔒'}</span>
+      `;
+      el.badgeList.appendChild(row);
+    }
+  }
+  el.btnBadges.addEventListener('click', () => {
+    audio.unlock(); audio.playClick();
+    renderBadges();
+    if (!el.dlgBadges.open) el.dlgBadges.showModal();
+  });
+  el.btnBadgesClose.addEventListener('click', () => el.dlgBadges.close());
+  el.btnRewardOk.addEventListener('click', () => el.dlgReward.close());
   el.btnWinMap.addEventListener('click', () => { el.dlgWin.close(); showMap(); });
 
   el.btnRevive.addEventListener('click', () => {
@@ -652,7 +951,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    const anyModalOpen = el.dlgSettings.open || el.dlgTip.open || el.dlgWin.open || el.dlgRevive.open;
+    const anyModalOpen = el.dlgSettings.open || el.dlgTip.open || el.dlgWin.open || el.dlgRevive.open || el.dlgThemes.open || el.dlgBadges.open || el.dlgReward.open;
     if (e.key.toLowerCase() === 'm' && !anyModalOpen) { el.btnMute.click(); return; }
     if (anyModalOpen || el.playView.hidden) return;
     if (e.key === '1') tryBooster('magnet');

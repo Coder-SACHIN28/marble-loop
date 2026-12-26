@@ -541,6 +541,48 @@
     return buildVerifiedStage(spec, adaptiveProfile, retryCount);
   }
 
+  function getDailyChallengeData(dateStr) {
+    const clean = String(dateStr || '').replace(/[^0-9]/g, '');
+    const daySeed = Number(clean) || 20261226;
+    const rng = mulberry32(daySeed * 7919 + 131);
+    const cols = 6, rows = 6;
+    const pool = Object.keys(PALETTE);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const chosen = pool.slice(0, 6);
+    const pick = () => chosen[Math.floor(rng() * chosen.length)];
+    const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (r === rows - 1) grid[r][c] = pick();
+        else if (r === 3 && (c === 1 || c === cols - 2) && rng() < 0.65) grid[r][c] = '#';
+        else {
+          let tok = pick();
+          if (r > 0 && r < rows - 2 && rng() < 0.2) tok += '?';
+          else if (r > 0 && rng() < 0.22) tok += '*';
+          grid[r][c] = tok;
+        }
+      }
+    }
+    for (const pc of [1, cols - 2]) {
+      grid[0][pc] = `S:${Array.from({ length: 3 }, pick).join(',')}`;
+      grid[1][pc] = '.';
+    }
+    const spec = {
+      level: 0,
+      seed: daySeed,
+      shuffleWindow: 3,
+      beltSpeed: 4.1,
+      board: grid.map((r) => r.join(' '))
+    };
+    const data = buildVerifiedStage(spec, null, 0);
+    data.isDaily = true;
+    data.dailyDate = dateStr;
+    return data;
+  }
+
   return {
     BALLS_PER_BLOCK,
     HOLES_PER_TRAY,
@@ -557,6 +599,7 @@
     updatePlayerProfile,
     computeAirSet,
     isBlockExposed,
-    getLevelData
+    getLevelData,
+    getDailyChallengeData
   };
 });

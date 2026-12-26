@@ -370,3 +370,68 @@ dialog::backdrop { background: rgba(10, 22, 54, 0.62); backdrop-filter: blur(5px
   .map-node.current { animation: none; }
   .icon-btn, .cta-play, .booster-btn, .map-node { transition: none; }
 }
+
+/* Unlockable Visual Themes (applied cleanly via data-theme on .game-stage) */
+.game-stage[data-theme="candy"] { background: linear-gradient(180deg, #e04c9c 0%, #a82a74 52%, #6d164c 100%); }
+.game-stage[data-theme="ocean"] { background: linear-gradient(180deg, #16a6b8 0%, #0d6d87 52%, #073e54 100%); }
+.game-stage[data-theme="neon"]  { background: linear-gradient(180deg, #3c34b5 0%, #1f196e 52%, #0f0d3d 100%); }
+.game-stage[data-theme="gold"]  { background: linear-gradient(180deg, #274078 0%, #1a2d57 52%, #0f1b38 100%); }
+
+/* Ethical High-Retention Map Chips & Progress Bar */
+.map-meta-row { flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.meta-chip {
+  padding: 5px 10px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.85);
+  background: rgba(16, 40, 92, 0.55); color: #fff;
+  font-family: inherit; font-size: 0.72rem; font-weight: 800; cursor: pointer;
+  box-shadow: 0 2px 0 rgba(8, 22, 58, 0.35); transition: transform 0.1s ease, filter 0.12s ease;
+}
+.meta-chip:hover { filter: brightness(1.1); }
+.meta-chip:active { transform: translateY(1px); }
+.meta-chip.ready {
+  background: linear-gradient(180deg, #ffd24c 0%, #ec8e0c 100%);
+  color: #fff; border-color: #fff6d6; text-shadow: 0 1px 2px rgba(92,52,0,0.45);
+}
+.meta-chip.claimed { opacity: 0.72; }
+
+.milestone-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 2px auto 6px; max-width: 280px; }
+.milestone-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(10, 26, 66, 0.45); border: 1.5px solid rgba(255,255,255,0.45); overflow: hidden; }
+.milestone-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #ffd84d 0%, #2ef2c1 100%); transition: width 0.3s ease; }
+.milestone-label { font-size: 0.68rem; font-weight: 800; color: #e8f2ff; text-shadow: 0 1px 2px rgba(8,22,58,0.45); }
+
+.chapter-chest-btn {
+  position: absolute; transform: translate(-50%, -50%); z-index: 4;
+  padding: 7px 14px; border-radius: 999px; border: 2.5px solid #fff7d6;
+  background: linear-gradient(180deg, #ffd24c 0%, #e68600 100%);
+  color: #fff; font-family: inherit; font-size: 0.78rem; font-weight: 900;
+  cursor: pointer; white-space: nowrap;
+  box-shadow: 0 5px 0 #945200, 0 10px 20px rgba(0,0,0,0.28);
+}
+.chapter-chest-btn:active { transform: translate(-50%, calc(-50% + 2px)); }
+
+.theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: 60dvh; overflow-y: auto; }
+.theme-card {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px;
+  border-radius: 16px; border: 2.5px solid #c9dbf7; background: #fff; cursor: pointer;
+  font-family: inherit; color: var(--text-dark);
+}
+.theme-card.active { border-color: #1ed8a6; background: #edfff9; box-shadow: 0 0 0 2px #1ed8a6; }
+.theme-card:disabled { opacity: 0.62; cursor: not-allowed; }
+.theme-swatch { width: 100%; height: 34px; border-radius: 10px; border: 2px solid #fff; box-shadow: inset 0 2px 4px rgba(0,0,0,0.18); }
+.theme-name { font-size: 0.86rem; font-weight: 900; }
+.theme-sub { font-size: 0.7rem; font-weight: 700; color: #54698c; }
+
+.badge-list { display: flex; flex-direction: column; gap: 8px; max-height: 60dvh; overflow-y: auto; }
+.badge-row {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 14px; border: 2px solid #d5e4fa; background: #fff; color: var(--text-dark);
+}
+.badge-row.unlocked { border-color: #ffd018; background: #fffbee; }
+.badge-row.locked { opacity: 0.6; filter: grayscale(0.45); }
+.badge-icon { font-size: 1.5rem; width: 36px; text-align: center; }
+.badge-info { flex: 1; }
+.badge-title { font-size: 0.88rem; font-weight: 900; }
+.badge-desc { font-size: 0.72rem; font-weight: 700; color: #54698c; }
+
+.reward-big-icon { font-size: 3.4rem; line-height: 1; }
+.win-pb { margin: 0; padding: 3px 12px; border-radius: 999px; background: #e8fff6; border: 2px solid #16c993; color: #087a58; font-size: 0.78rem; font-weight: 900; }
+.win-records { font-size: 0.8rem; font-weight: 800; color: #4a6085; }

@@ -141,8 +141,10 @@
       this.queueFullFlash = 0;
     }
 
-    loadLevel(levelNum, adaptiveProfile = null, retryCount = 0) {
-      const data = getLevelData(levelNum, adaptiveProfile, retryCount);
+    loadLevel(levelNum, adaptiveProfile = null, retryCount = 0, overrideData = null) {
+      const data = overrideData || getLevelData(levelNum, adaptiveProfile, retryCount);
+      this.isDaily = !!data.isDaily;
+      this.dailyDate = data.dailyDate || null;
       this.levelNum = data.level;
       this.rows = data.rows;
       this.cols = data.cols;
