@@ -1,0 +1,11 @@
+# Local-only / third-party extracted reference assets (game falls back cleanly to built-in Web Audio synth & canvas text)
+assets_rea/
+
+# Build archives
+*.zip
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

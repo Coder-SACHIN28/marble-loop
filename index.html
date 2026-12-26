@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Orb Foundry — Marble Conveyor Puzzle</title>
+  <link rel="stylesheet" href="./styles.css?v=5">
+  <!-- CrazyGames HTML5 SDK v3 (Basic Launch: lifecycle + cloud save only, zero ads) -->
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
+</head>
+<body>
+  <main class="app-shell" aria-label="Orb Foundry game">
+    <div class="bg-decor" aria-hidden="true">
+      <span class="bg-orb o1"></span>
+      <span class="bg-orb o2"></span>
+      <span class="bg-orb o3"></span>
+    </div>
+
+    <section class="game-stage" id="gameStage">
+      <header class="top-hud">
+        <button type="button" class="icon-btn" id="btnSettings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19.14 12.94a7.7 7.7 0 0 0 .06-.94 7.7 7.7 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94l-.36-2.54a.49.49 0 0 0-.49-.41h-3.84a.49.49 0 0 0-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.7 7.7 0 0 0-.06.94c0 .32.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.49.41h3.84c.24 0 .44-.17.49-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/>
+          </svg>
+        </button>
+
+        <div class="level-badge" id="levelBadge" aria-live="polite">Stage 1</div>
+
+        <div class="hud-right">
+          <div class="coin-pill" id="coinPill" aria-label="Game Tokens">
+            <span class="coin-dot" aria-hidden="true">◆</span>
+            <span id="coinCount">180</span>
+          </div>
+          <button type="button" class="icon-btn" id="btnMute" aria-label="Toggle audio" aria-pressed="false">
+            <svg id="iconSoundOn" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02ZM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77Z"/>
+            </svg>
+            <svg id="iconSoundOff" viewBox="0 0 24 24" aria-hidden="true" hidden>
+              <path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63Zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71ZM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3ZM12 4 9.91 6.09 12 8.18V4Z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Home / Winding Stage Map -->
+      <section class="map-view" id="mapView" aria-label="Stage selection map">
+        <div class="map-brand">
+          <h1 class="brand-logo" aria-label="Orb Foundry">
+            <svg class="logo-svg" viewBox="0 0 380 108" role="img" aria-label="Orb Foundry">
+              <defs>
+                <linearGradient id="orbGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#ff6b7a"/>
+                  <stop offset="50%" stop-color="#ffd84d"/>
+                  <stop offset="100%" stop-color="#2ef2c1"/>
+                </linearGradient>
+                <linearGradient id="foundryGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="55%" stop-color="#eef5ff"/>
+                  <stop offset="100%" stop-color="#bdd8ff"/>
+                </linearGradient>
+                <filter id="logoShadow" x="-15%" y="-20%" width="130%" height="150%">
+                  <feDropShadow dx="0" dy="5" stdDeviation="0" flood-color="#0d255c"/>
+                  <feDropShadow dx="0" dy="9" stdDeviation="5" flood-color="#06163a" flood-opacity="0.4"/>
+                </filter>
+                <radialGradient id="dotR" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#ff7a92"/><stop offset="100%" stop-color="#e01d41"/></radialGradient>
+                <radialGradient id="dotG" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#76ffc0"/><stop offset="100%" stop-color="#06b562"/></radialGradient>
+                <radialGradient id="dotY" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#fff28a"/><stop offset="100%" stop-color="#f5aa00"/></radialGradient>
+              </defs>
+              <!-- Decorative glossy marbles flanking logo -->
+              <circle cx="94" cy="30" r="11" fill="url(#dotR)"/>
+              <circle cx="286" cy="30" r="11" fill="url(#dotG)"/>
+              <circle cx="116" cy="14" r="6.5" fill="url(#dotY)"/>
+              <circle cx="264" cy="14" r="6.5" fill="url(#dotY)"/>
+              <g filter="url(#logoShadow)" text-anchor="middle" font-family="'Segoe UI Black','Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif" font-weight="900">
+                <text x="190" y="45" font-size="44" letter-spacing="4" fill="url(#orbGrad)" stroke="#102b68" stroke-width="5" stroke-linejoin="round" paint-order="stroke">ORB</text>
+                <text x="190" y="92" font-size="48" letter-spacing="2" fill="url(#foundryGrad)" stroke="#102b68" stroke-width="6" stroke-linejoin="round" paint-order="stroke">FOUNDRY</text>
+              </g>
+            </svg>
+          </h1>
+          <p class="map-subtitle" id="mapSubtitle">100 Stages • Showing 1–20 • Drag to Explore</p>
+          <div class="map-meta-row">
+            <span class="star-total-pill" id="starTotalPill" aria-label="Total stars earned">★ 0 / 300</span>
+          </div>
+          <div class="chapter-strip" id="chapterStrip" role="tablist" aria-label="Stage chapters"></div>
+        </div>
+
+        <div class="map-scroll" id="mapScroll">
+          <div class="map-track" id="mapTrack">
+            <svg class="map-path-svg" id="mapPathSvg" aria-hidden="true"></svg>
+            <div class="map-nodes" id="mapNodes"></div>
+          </div>
+        </div>
+
+        <div class="map-footer">
+          <button type="button" class="cta-play" id="btnPlayNext">Play Stage 1</button>
+        </div>
+      </section>
+
+      <!-- Active Gameplay View -->
+      <section class="play-view" id="playView" hidden aria-label="Orb Foundry puzzle board">
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="gameCanvas" aria-label="Orb Foundry marble sorting board. Tap glowing crates to drop marbles onto the brass conveyor belt.">
+            Orb Foundry interactive puzzle board. Please enable JavaScript to play.
+          </canvas>
+          <div class="sr-only" id="liveAnnouncer" aria-live="polite"></div>
+        </div>
+
+        <!-- Clean Token-Powered Workshop Boosters (zero ads) -->
+        <nav class="booster-dock" aria-label="Workshop boosters">
+          <button type="button" class="booster-btn" id="btnMagnet" aria-label="Magnet booster: draws matching marbles straight into open trays">
+            <svg viewBox="0 0 64 64" class="booster-svg" aria-hidden="true">
+              <defs>
+                <linearGradient id="mA" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff6b7a"/><stop offset="100%" stop-color="#e01d37"/></linearGradient>
+                <linearGradient id="mB" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4fb4ff"/><stop offset="100%" stop-color="#0f64e0"/></linearGradient>
+              </defs>
+              <g transform="rotate(-22 32 32)">
+                <path d="M16 14h12v20a4 4 0 0 0 8 0V14h12v20c0 11.05-8.95 20-20 20S16 45.05 16 34V14Z" fill="url(#mA)"/>
+                <path d="M36 14h12v20c0 11.05-8.95 20-20 20a19.9 19.9 0 0 1-4-.4V41a8 8 0 0 0 8-7V14h4Z" fill="url(#mB)"/>
+                <rect x="16" y="12" width="12" height="8" rx="2" fill="#f7f5f0" stroke="#b59862" stroke-width="1.6"/>
+                <rect x="36" y="12" width="12" height="8" rx="2" fill="#f7f5f0" stroke="#b59862" stroke-width="1.6"/>
+              </g>
+            </svg>
+            <span class="booster-badge" id="badgeMagnet">2</span>
+            <span class="booster-label">Magnet</span>
+          </button>
+
+          <button type="button" class="booster-btn" id="btnShuffle" aria-label="Shuffle booster: cycles waiting trays to bring matching colors forward">
+            <svg viewBox="0 0 64 64" class="booster-svg" aria-hidden="true">
+              <path d="M10 42h12c5 0 9-4 12-9s7-9 12-9h4v-7l11 11-11 11v-7h-4c-2.5 0-5 2-7.5 6s-7.5 11-16.5 11H10v-7Z" fill="#ffd234" stroke="#bd7d00" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M10 22h12c5 0 9 4 12 9s7 9 12 9h4v-7l11 11-11 11v-7h-4c-2.5 0-5-2-7.5-6s-7.5-11-16.5-11H10v-7Z" fill="#18d4be" stroke="#087a6e" stroke-width="2" stroke-linejoin="round"/>
+            </svg>
+            <span class="booster-badge" id="badgeShuffle">2</span>
+            <span class="booster-label">Shuffle</span>
+          </button>
+
+          <button type="button" class="booster-btn" id="btnWand" aria-label="Surge booster: completes one active tray immediately">
+            <svg viewBox="0 0 64 64" class="booster-svg" aria-hidden="true">
+              <path d="M14 51 37 24l6 5L20 56a3.2 3.2 0 0 1-6-5Z" fill="#e08030" stroke="#85450b" stroke-width="2" stroke-linejoin="round"/>
+              <path d="m42 10 4.6 10.1 11 1.2-8.2 7.5 2.2 10.9L42 34.4l-9.6 5.3 2.2-10.9-8.2-7.5 11-1.2L42 10Z" fill="#ffe148" stroke="#c28700" stroke-width="2.2" stroke-linejoin="round"/>
+              <circle cx="19" cy="18" r="2.7" fill="#fff"/>
+              <circle cx="14" cy="27" r="1.9" fill="#a8fff2"/>
+            </svg>
+            <span class="booster-badge" id="badgeWand">2</span>
+            <span class="booster-label">Surge</span>
+          </button>
+        </nav>
+      </section>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <dialog id="dlgSettings" aria-labelledby="settingsTitle">
+    <div class="dlg-card">
+      <div class="dlg-header">
+        <h1 id="settingsTitle">Settings</h1>
+        <button type="button" class="dlg-close" id="btnSettingsClose" aria-label="Close settings">✕</button>
+      </div>
+      <div class="dlg-body settings-list">
+        <button type="button" class="toggle-row" id="toggleSfx" aria-pressed="true">
+          <span>Marble SFX</span>
+          <span class="pill-state" id="stateSfx">ON</span>
+        </button>
+        <button type="button" class="toggle-row" id="toggleMusic" aria-pressed="true">
+          <span>Ambient Chimes</span>
+          <span class="pill-state" id="stateMusic">ON</span>
+        </button>
+        <div class="dlg-actions-col">
+          <button type="button" class="btn-secondary" id="btnRestartLevel" autofocus>Restart Stage</button>
+          <button type="button" class="btn-secondary" id="btnBackToMap">Stage Map</button>
+        </div>
+        <div class="score-footer" id="bestStats">Best Streak: 0 • Total Cleared: 0</div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Mechanic Tip Modal -->
+  <dialog id="dlgTip" aria-labelledby="tipTitle">
+    <div class="dlg-card">
+      <div class="dlg-header">
+        <h1 id="tipTitle">Slide Gate</h1>
+        <button type="button" class="dlg-close" id="btnTipClose" aria-label="Close tip">✕</button>
+      </div>
+      <div class="dlg-body tip-body">
+        <div class="tip-graphic" id="tipGraphic" aria-hidden="true"></div>
+        <p class="tip-desc" id="tipDesc">Opens when the arrow points into empty space connected to the hopper.</p>
+        <button type="button" class="cta-play btn-compact" id="btnTipOk" autofocus>Got it!</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Victory Modal -->
+  <dialog id="dlgWin" aria-labelledby="winTitle" closedby="none">
+    <div class="dlg-card dlg-win-card">
+      <div class="win-ribbon">
+        <h1 id="winTitle">STAGE CLEAR!</h1>
+      </div>
+      <div class="dlg-body win-body">
+        <div class="win-stars" id="winStars" aria-label="Stars earned">★★★</div>
+        <p class="win-sub" id="winSub">Stage 1 Complete</p>
+        <p class="win-hint" id="winStarHint">Master Clear!</p>
+        <div class="win-reward" id="winReward">+80 ◆ Tokens</div>
+        <button type="button" class="cta-play" id="btnNextLevel" autofocus>Next Stage</button>
+        <button type="button" class="btn-link" id="btnWinMap">Back to Map</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Belt Jammed / Token Revive or Retry Modal (ZERO ADS!) -->
+  <dialog id="dlgRevive" aria-labelledby="reviveTitle" closedby="none">
+    <div class="dlg-card">
+      <div class="dlg-header">
+        <h1 id="reviveTitle">Belt Full!</h1>
+        <button type="button" class="dlg-close" id="btnReviveClose" aria-label="Restart stage">✕</button>
+      </div>
+      <div class="dlg-body tip-body">
+        <div class="revive-heart" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <path d="M32 54s-21-12.5-21-28c0-7.7 5.8-13 12.6-13 4.2 0 7 2.2 8.4 4.8 1.4-2.6 4.2-4.8 8.4-4.8C47.2 13 53 18.3 53 26c0 15.5-21 28-21 28Z" fill="#ff3e55" stroke="#b0142a" stroke-width="2.5"/>
+            <path d="M25 22c-3 0-5 2.4-5 5.4" stroke="#ffb3be" stroke-width="3" stroke-linecap="round" fill="none"/>
+          </svg>
+        </div>
+        <p class="tip-desc" id="reviveDesc">Use 60 ◆ Tokens to clear the belt &amp; continue, or retry for free!</p>
+        <button type="button" class="cta-play btn-compact" id="btnRevive" autofocus>Save Belt (◆ 60)</button>
+        <button type="button" class="btn-secondary btn-wide" id="btnRetryFromFail">Retry Stage</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="./sdk.js?v=5"></script>
+  <script src="./audio.js?v=5"></script>
+  <script src="./levels.js?v=5"></script>
+  <script src="./engine.js?v=6"></script>
+  <script src="./renderer.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
+</body>
+</html>
