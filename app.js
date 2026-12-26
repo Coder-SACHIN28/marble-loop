@@ -112,34 +112,87 @@
     profile: Levels.defaultPlayerProfile()
   };
 
+  let winTimer = null;
+  let sessionMutated = false;
+
+  const isPlainObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const clampInt = (v, min, max, fallback) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.floor(n)));
+  };
+
   function hydrateSave(raw) {
-    if (!raw || typeof raw !== 'object') return;
-    if (raw.stars && typeof raw.stars === 'object') state.stars = raw.stars;
-    // Ensure old test-mode saves (unlockedLevel: 100) respect real earned progression!
+    if (!isPlainObj(raw)) return;
+    if (isPlainObj(raw.stars)) {
+      const cleanStars = {};
+      for (const [k, v] of Object.entries(raw.stars)) {
+        const lvl = Number(k);
+        const s = clampInt(v, 0, 3, 0);
+        if (Number.isInteger(lvl) && lvl >= 1 && lvl <= Levels.MAX_LEVELS && s > 0) cleanStars[lvl] = s;
+      }
+      state.stars = cleanStars;
+    }
+    // Ensure saved unlocks respect real earned progression & never NaN-bypass!
     let maxStarred = 0;
-    for (const [k, v] of Object.entries(state.stars)) if (Number(v) > 0) maxStarred = Math.max(maxStarred, Number(k));
+    for (const [k, v] of Object.entries(state.stars)) {
+      if (Number(v) > 0) maxStarred = Math.max(maxStarred, Number(k));
+    }
     const earnedCap = Math.min(Levels.MAX_LEVELS, maxStarred + 1);
     if (DEV_UNLOCK_ALL) {
       state.unlockedLevel = Levels.MAX_LEVELS;
     } else {
-      const savedUnlock = typeof raw.unlockedLevel === 'number' ? raw.unlockedLevel : 1;
+      const savedUnlock = clampInt(raw.unlockedLevel, 1, Levels.MAX_LEVELS, 1);
       state.unlockedLevel = Math.max(1, Math.min(savedUnlock, earnedCap));
     }
     const maxCh = Math.min(4, Math.floor((state.unlockedLevel - 1) / Levels.CHAPTER_SIZE));
-    if (typeof raw.activeChapter === 'number') state.activeChapter = Math.max(0, Math.min(maxCh, raw.activeChapter));
-    else state.activeChapter = maxCh;
-    if (typeof raw.coins === 'number') state.coins = raw.coins;
-    if (raw.boosters && typeof raw.boosters === 'object') state.boosters = Object.assign({ magnet: 3, shuffle: 3, wand: 3, freeze: 3, hammer: 3 }, raw.boosters);
+    state.activeChapter = clampInt(raw.activeChapter, 0, maxCh, maxCh);
+    state.coins = clampInt(raw.coins, 0, 999999, state.coins);
+    if (isPlainObj(raw.boosters)) {
+      const cleanB = { magnet: 3, shuffle: 3, wand: 3, freeze: 3, hammer: 3 };
+      for (const k of Object.keys(cleanB)) {
+        if (k in raw.boosters) cleanB[k] = clampInt(raw.boosters[k], 0, 999, cleanB[k]);
+      }
+      state.boosters = cleanB;
+    }
     if (typeof raw.sfx === 'boolean') state.sfx = raw.sfx;
     if (typeof raw.music === 'boolean') state.music = raw.music;
-    if (raw.seenTips && typeof raw.seenTips === 'object') state.seenTips = raw.seenTips;
-    if (typeof raw.bestCombo === 'number') state.bestCombo = raw.bestCombo;
-    if (typeof raw.totalCleared === 'number') state.totalCleared = raw.totalCleared;
-    if (raw.levelRetries && typeof raw.levelRetries === 'object') state.levelRetries = raw.levelRetries;
-    if (raw.profile && typeof raw.profile === 'object') state.profile = Object.assign(Levels.defaultPlayerProfile(), raw.profile);
+    if (isPlainObj(raw.seenTips)) {
+      const cleanTips = {};
+      for (const k of ['ice', 'arrow', 'mystery', 'portal']) if (raw.seenTips[k]) cleanTips[k] = true;
+      state.seenTips = cleanTips;
+    }
+    state.bestCombo = clampInt(raw.bestCombo, 0, 9999, state.bestCombo);
+    state.totalCleared = clampInt(raw.totalCleared, 0, 999999, state.totalCleared);
+    if (isPlainObj(raw.levelRetries)) {
+      const cleanRetries = {};
+      for (const [k, v] of Object.entries(raw.levelRetries)) {
+        const lvl = Number(k);
+        const rc = clampInt(v, 0, 9999, 0);
+        if (Number.isInteger(lvl) && lvl >= 1 && lvl <= Levels.MAX_LEVELS && rc > 0) cleanRetries[lvl] = rc;
+      }
+      state.levelRetries = cleanRetries;
+    }
+    if (isPlainObj(raw.profile)) {
+      const d = Levels.defaultPlayerProfile();
+      const rp = raw.profile;
+      state.profile = {
+        played: clampInt(rp.played, 0, 999999, d.played),
+        wins: clampInt(rp.wins, 0, 999999, d.wins),
+        losses: clampInt(rp.losses, 0, 999999, d.losses),
+        winStreak: clampInt(rp.winStreak, 0, 9999, d.winStreak),
+        lossStreak: clampInt(rp.lossStreak, 0, 9999, d.lossStreak),
+        totalBoosters: clampInt(rp.totalBoosters, 0, 999999, d.totalBoosters),
+        totalRevives: clampInt(rp.totalRevives, 0, 999999, d.totalRevives),
+        avgBeltPeak: Number.isFinite(Number(rp.avgBeltPeak)) ? Math.max(0, Math.min(1, Number(rp.avgBeltPeak))) : d.avgBeltPeak,
+        avgCombo: Number.isFinite(Number(rp.avgCombo)) ? Math.max(0, Math.min(999, Number(rp.avgCombo))) : d.avgCombo,
+        skillScore: Number.isFinite(Number(rp.skillScore)) ? Math.max(10, Math.min(98, Number(rp.skillScore))) : d.skillScore,
+        enabled: rp.enabled !== false
+      };
+    }
   }
 
-  const persist = () => sdk.saveData(state);
+  const persist = () => { sessionMutated = true; sdk.saveData(state); };
 
   const renderer = new window.OrbFoundryRenderer(el.canvas);
   const engine = new window.OrbFoundryEngine.GameEngine({
@@ -299,10 +352,14 @@
     });
   }
 
-  // Smooth click-and-drag scrolling with momentum on desktop + touch!
-  let isMapDragging = false, mapDragMoved = false, dragStartY = 0, dragStartScroll = 0, dragVel = 0, lastDragY = 0, lastDragT = 0;
+  // Smooth click-and-drag scrolling with momentum on desktop + touch cancel safety!
+  let isMapDragging = false, mapDragMoved = false, dragPointerId = null, dragResetTimer = null;
+  let dragStartY = 0, dragStartScroll = 0, dragVel = 0, lastDragY = 0, lastDragT = 0;
   el.mapScroll.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (dragResetTimer) { clearTimeout(dragResetTimer); dragResetTimer = null; }
     isMapDragging = true;
+    dragPointerId = e.pointerId;
     mapDragMoved = false;
     dragStartY = e.clientY;
     lastDragY = e.clientY;
@@ -312,7 +369,7 @@
     el.mapScroll.classList.add('dragging');
   });
   window.addEventListener('pointermove', (e) => {
-    if (!isMapDragging) return;
+    if (!isMapDragging || e.pointerId !== dragPointerId) return;
     const dy = e.clientY - dragStartY;
     if (Math.abs(dy) > 6) mapDragMoved = true;
     el.mapScroll.scrollTop = dragStartScroll - dy;
@@ -322,39 +379,45 @@
     lastDragY = e.clientY;
     lastDragT = now;
   });
-  window.addEventListener('pointerup', () => {
-    if (!isMapDragging) return;
+  const endMapDrag = (e) => {
+    if (!isMapDragging || (e && dragPointerId !== null && e.pointerId !== dragPointerId)) return;
     isMapDragging = false;
+    dragPointerId = null;
     el.mapScroll.classList.remove('dragging');
-    // Gentle inertial glide after releasing drag
-    if (mapDragMoved && Math.abs(dragVel) > 0.08) {
+    if (mapDragMoved && Math.abs(dragVel) > 0.08 && !el.mapView.hidden) {
       let v = dragVel * 16;
       const glide = () => {
-        if (Math.abs(v) < 0.4 || isMapDragging) return;
+        if (Math.abs(v) < 0.4 || isMapDragging || el.mapView.hidden) return;
         el.mapScroll.scrollTop += v;
         v *= 0.92;
         requestAnimationFrame(glide);
       };
       requestAnimationFrame(glide);
     }
-    setTimeout(() => { mapDragMoved = false; }, 40);
-  });
+    dragResetTimer = setTimeout(() => { mapDragMoved = false; dragResetTimer = null; }, 40);
+  };
+  window.addEventListener('pointerup', endMapDrag);
+  window.addEventListener('pointercancel', endMapDrag);
 
   function showMap() {
+    if (winTimer) { clearTimeout(winTimer); winTimer = null; }
     sdk.gameplayStop();
     el.playView.hidden = true;
     el.mapView.hidden = false;
     engine.status = 'idle';
+    acc = 0;
     syncHud();
     renderMap();
   }
 
   function startStage(lvl) {
+    if (winTimer) { clearTimeout(winTimer); winTimer = null; }
     let clamped = Math.max(1, Math.min(Levels.MAX_LEVELS, Math.floor(lvl)));
     if (!DEV_UNLOCK_ALL && clamped > state.unlockedLevel) clamped = state.unlockedLevel;
     state.activeChapter = Math.floor((clamped - 1) / Levels.CHAPTER_SIZE);
     el.mapView.hidden = true;
     el.playView.hidden = false;
+    acc = 0;
     const retries = state.levelRetries[clamped] || 0;
     const data = engine.loadLevel(clamped, state.profile, retries);
     renderer.resize();
@@ -372,6 +435,8 @@
   function showTip(key) {
     const info = TIP_INFO[key];
     if (!info) return;
+    engine.paused = true;
+    sdk.gameplayStop();
     el.tipTitle.textContent = info.title;
     el.tipGraphic.style.background = info.bg;
     el.tipGraphic.textContent = info.glyph;
@@ -383,10 +448,10 @@
     if (!revived && boostersUsed <= 1 && (maxCombo >= 3 || peakBeltRatio <= 0.85)) {
       return { stars: 3, hint: 'Perfect Master Clear!' };
     }
-    if (!revived || boostersUsed <= 1) {
+    if (!revived && boostersUsed <= 3) {
       return { stars: 2, hint: 'Clean Clear! Use ≤1 booster & no revive for ★★★' };
     }
-    return { stars: 1, hint: 'Stage Cleared! Retry for more stars.' };
+    return { stars: 1, hint: 'Stage Cleared! Retry with fewer boosters for more stars.' };
   }
 
   function handleWin(lvl, maxCombo) {
@@ -427,7 +492,13 @@
     }
     el.winReward.textContent = `+${reward} ◆ Tokens`;
     announce(`Stage ${lvl} cleared! ${earned} stars earned.`);
-    setTimeout(() => { if (engine.status === 'win' && !el.dlgWin.open) el.dlgWin.showModal(); }, 650);
+    if (winTimer) clearTimeout(winTimer);
+    winTimer = setTimeout(() => {
+      winTimer = null;
+      if (engine.status === 'win' && !el.dlgWin.open && !el.dlgSettings.open && !el.playView.hidden) {
+        el.dlgWin.showModal();
+      }
+    }, 650);
   }
 
   function handleFail() {
@@ -449,7 +520,7 @@
     el.btnRevive.textContent = canAfford ? `Save Belt (◆ ${REVIVE_COST})` : `Need ◆ ${REVIVE_COST} (Have ${state.coins})`;
     el.reviveDesc.textContent = canAfford
       ? `Spend ${REVIVE_COST} ◆ Tokens to clear the belt & continue, or retry for free!`
-      : 'Retry this stage for free to earn more ◆ Tokens!';
+      : 'Retry free or replay an earlier stage to earn more ◆ Tokens!';
     announce('Belt full! Buy a revive with tokens or retry stage.');
     if (!el.dlgRevive.open) el.dlgRevive.showModal();
   }
@@ -506,7 +577,7 @@
   el.toggleMusic.addEventListener('click', () => { audio.unlock(); state.music = !state.music; audio.setMusic(state.music); persist(); syncHud(); });
   el.btnRestartLevel.addEventListener('click', () => {
     el.dlgSettings.close();
-    if (!el.playView.hidden && engine.taps >= 3) {
+    if (!el.playView.hidden && engine.status === 'playing' && engine.taps >= 3) {
       state.levelRetries[engine.levelNum] = (state.levelRetries[engine.levelNum] || 0) + 1;
       persist();
     }
@@ -515,6 +586,12 @@
   el.btnBackToMap.addEventListener('click', () => { el.dlgSettings.close(); showMap(); });
   el.btnTipClose.addEventListener('click', () => el.dlgTip.close());
   el.btnTipOk.addEventListener('click', () => el.dlgTip.close());
+  el.dlgTip.addEventListener('close', () => {
+    if (!el.playView.hidden && engine.status === 'playing') { engine.paused = false; sdk.gameplayStart(); }
+  });
+  // Prevent Escape key soft-lock on Win & Revive modals in browsers ignoring closedby="none"
+  el.dlgWin.addEventListener('cancel', (e) => e.preventDefault());
+  el.dlgRevive.addEventListener('cancel', (e) => e.preventDefault());
 
   el.btnNextLevel.addEventListener('click', () => {
     el.dlgWin.close();
@@ -524,7 +601,8 @@
 
   el.btnRevive.addEventListener('click', () => {
     audio.unlock();
-    if (state.coins < REVIVE_COST) return;
+    if (engine.status !== 'fail' || state.coins < REVIVE_COST) return;
+    el.btnRevive.disabled = true;
     state.coins -= REVIVE_COST;
     persist();
     syncHud();
@@ -542,14 +620,22 @@
   el.btnHammer.addEventListener('click', () => tryBooster('hammer'));
 
   window.addEventListener('keydown', (e) => {
-    if (el.dlgSettings.open || el.dlgTip.open || el.dlgWin.open || el.dlgRevive.open || el.playView.hidden) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const anyModalOpen = el.dlgSettings.open || el.dlgTip.open || el.dlgWin.open || el.dlgRevive.open;
+    if (e.key.toLowerCase() === 'm' && !anyModalOpen) { el.btnMute.click(); return; }
+    if (anyModalOpen || el.playView.hidden) return;
     if (e.key === '1') tryBooster('magnet');
     else if (e.key === '2') tryBooster('shuffle');
     else if (e.key === '3') tryBooster('wand');
     else if (e.key === '4') tryBooster('freeze');
     else if (e.key === '5') tryBooster('hammer');
-    else if (e.key.toLowerCase() === 'r') startStage(engine.levelNum);
-    else if (e.key.toLowerCase() === 'm') el.btnMute.click();
+    else if (e.key.toLowerCase() === 'r') {
+      if (engine.status === 'playing' && engine.taps >= 3) {
+        state.levelRetries[engine.levelNum] = (state.levelRetries[engine.levelNum] || 0) + 1;
+        persist();
+      }
+      startStage(engine.levelNum);
+    }
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -562,33 +648,44 @@
     const pt = renderer.clientToStage(e.clientX, e.clientY);
     const cell = engine.hitTestCell(pt.x, pt.y);
     if (cell) engine.tapCell(cell.r, cell.c);
+    if (e.pointerType !== 'mouse') renderer.hoverCell = null;
   });
   el.canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
     if (engine.status !== 'playing') { renderer.hoverCell = null; return; }
     const pt = renderer.clientToStage(e.clientX, e.clientY);
     renderer.hoverCell = engine.hitTestCell(pt.x, pt.y);
   });
   el.canvas.addEventListener('pointerleave', () => { renderer.hoverCell = null; });
 
-  new ResizeObserver(() => renderer.resize()).observe(el.canvas.parentElement);
-  window.addEventListener('resize', () => renderer.resize());
-
-  window.__ORB_FOUNDRY__ = { engine, state, sdk, startStage, showMap };
+  new ResizeObserver(() => { if (!el.playView.hidden) renderer.resize(); }).observe(el.canvas.parentElement);
+  window.addEventListener('resize', () => { if (!el.playView.hidden) renderer.resize(); });
 
   const STEP = 1 / 60;
   let last = performance.now(), acc = 0;
   function frame(now) {
-    acc += Math.min(0.25, (now - last) / 1000);
+    const rawDt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (!el.playView.hidden) {
+    if (!el.playView.hidden && !engine.paused) {
+      acc += rawDt;
       while (acc >= STEP) { engine.step(STEP); acc -= STEP; }
       renderer.render(engine);
+    } else {
+      acc = 0;
+      if (!el.playView.hidden) renderer.render(engine);
     }
     requestAnimationFrame(frame);
   }
 
   (async function boot() {
-    // Render Stage Map instantaneously at 0ms (never show empty screen waiting for SDK!)
+    // Synchronously hydrate localStorage BEFORE first render so saves are NEVER clobbered & ?level=N works!
+    try {
+      const localRaw = localStorage.getItem('orb_foundry_save_v2');
+      if (localRaw) hydrateSave(JSON.parse(localRaw));
+    } catch {}
+    audio.setSfx(state.sfx);
+    audio.setMusic(state.music);
+
     const urlLvl = parseInt(new URLSearchParams(window.location.search).get('level') || '', 10);
     if (urlLvl >= 1) { showMap(); startStage(urlLvl); }
     else showMap();
@@ -596,9 +693,9 @@
 
     sdk.loadingStart();
     await sdk.init();
-    const loaded = sdk.loadData();
-    if (loaded) {
-      hydrateSave(loaded);
+    const cloudLoaded = sdk.loadData();
+    if (cloudLoaded && !sessionMutated) {
+      hydrateSave(cloudLoaded);
       audio.setSfx(state.sfx);
       audio.setMusic(state.music);
       syncHud();

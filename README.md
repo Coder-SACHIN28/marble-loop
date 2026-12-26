@@ -81,7 +81,7 @@
 
 ## ✨ What Makes Marble Loop Juicy
 
-- **🎢 Funnel-Driven 20-Slot Conveyor Belt:** Runs at **2.0× Turbo** whenever even **1 marble** is bouncing inside the funnel or spout mouth — and smoothly returns to **1.0× Normal** the instant the funnel clears.
+- **🎢 3-Tier Funnel-Driven 20-Slot Conveyor Belt:** Calm **`0.75×`** idle when empty, snappy **`1.55×`** Fast whenever marbles are on the belt, and **`2.30×` Extra-Fast Turbo** whenever marbles are queued inside the funnel!
 - **⬇️ Real Column Gravity Cascades:** Clearing bottom crates triggers bouncy gravity drops (`1650 px/s²`) with landing squash-and-stretch while top dispenser caves drop fresh waves from above.
 - **⚙️ 2-Substep Physics & Rolling Glass Marbles:** Fast bursts never tunnel through sloped walls. Every marble features **damped harmonic spring squash-and-stretch**, **impact ripples**, and **rolling angular spin** across both the funnel and the belt.
 - **🗺️ 100 Stages (5 Chapters × 20):** Stages 1–25 are hand-crafted; Stages 26–100 are deterministically generated and verified mathematically for **0 deadlocks & exact 3× tray parity**.

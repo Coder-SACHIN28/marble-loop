@@ -15,7 +15,6 @@
 
   const MAX_ACTIVE_BOXES = 3; // Perfectly tuned for the authentic 20-slot belt (user requested 3–4 max!)
   const COMBO_WORDS = ['Nice!', 'Great!', 'Awesome!', 'Amazing!', 'Perfect!']; // Matches APK Combo_* tiers!
-  const MIN_DOWN_SPEED = 125;          // Authentic MinimumDownSpeed (ConstrainToDownwardFlow)
   const STAGE_W = 420;
   const STAGE_H = 718;
 
@@ -548,8 +547,7 @@
       return pulled > 0;
     }
 
-    useShuffle() {
-      if (this.status !== 'playing' || this.paused) return false;
+    _shuffleInternal() {
       const counts = {};
       for (const b of this.beltSlots) if (b) counts[b.color] = (counts[b.color] || 0) + 1;
       for (const fb of this.funnelBalls) counts[fb.color] = (counts[fb.color] || 0) + 1;
@@ -565,28 +563,25 @@
         }
         if (best > 0) { [col[0], col[best]] = [col[best], col[0]]; this.columnAnim[c] = 18; changed++; }
       }
-      if (changed === 0) {
-        const ok = [0, 1, 2, 3].filter((c) => this.columns[c].length > 1 && this.columns[c][0].filled === 0 && this.columns[c][0].reserved === 0);
-        if (ok.length >= 2) {
-          const saved = this.columns[ok[0]][0];
-          for (let i = 0; i < ok.length - 1; i++) { this.columns[ok[i]][0] = this.columns[ok[i + 1]][0]; this.columnAnim[ok[i]] = 14; }
-          this.columns[ok[ok.length - 1]][0] = saved;
-          this.columnAnim[ok[ok.length - 1]] = 14;
-          changed = ok.length;
-        }
-      }
+      return changed;
+    }
+
+    useShuffle() {
+      if (this.status !== 'playing' || this.paused) return false;
+      const changed = this._shuffleInternal();
       if (changed > 0) { this.boostersUsed++; if (this.cb.onBooster) this.cb.onBooster('shuffle'); }
       return changed > 0;
     }
 
     useWand() {
       if (this.status !== 'playing' || this.paused) return false;
-      let targetCol = -1, bestNeed = 99;
+      // Pick the front tray needing the MOST marbles (3 -> 2 -> 1) for full value!
+      let targetCol = -1, bestNeed = 0;
       for (let c = 0; c < NUM_COLUMNS; c++) {
         const front = this.columns[c][0];
         if (!front) continue;
         const need = HOLES_PER_TRAY - front.filled - front.reserved;
-        if (need > 0 && need < bestNeed) { bestNeed = need; targetCol = c; }
+        if (need > bestNeed) { bestNeed = need; targetCol = c; }
       }
       if (targetCol < 0) return false;
 
@@ -603,6 +598,10 @@
       for (let i = this.funnelBalls.length - 1; i >= 0 && pts.length < bestNeed; i--) {
         if (this.funnelBalls[i].color === color) { const fb = this.funnelBalls.splice(i, 1)[0]; pts.push({ x: fb.x, y: fb.y }); }
       }
+      for (let i = this.popTimers.length - 1; i >= 0 && pts.length < bestNeed; i--) {
+        if (this.popTimers[i].color === color) { const pt = this.popTimers.splice(i, 1)[0]; pts.push({ x: pt.x, y: pt.y }); }
+      }
+      let gridCleared = false;
       while (pts.length < bestNeed) {
         let found = null;
         for (let r = this.rows - 1; r >= 0 && !found; r--) {
@@ -615,13 +614,17 @@
         const center = this.cellCenter(found.r, found.c);
         this.grid[found.r][found.c] = null;
         this.clearedBlocks++;
+        gridCleared = true;
         const take = Math.min(BALLS_PER_BLOCK, bestNeed - pts.length);
         for (let k = 0; k < take; k++) pts.push({ x: center.x, y: center.y });
         for (let k = 0; k < BALLS_PER_BLOCK - take; k++) {
           this.popTimers.push({ delay: k * 0.03, x: center.x + (Math.random() - 0.5) * 18, y: center.y + (Math.random() - 0.5) * 18, vx: (Math.random() - 0.5) * 120, vy: 40 + Math.random() * 60, color });
         }
+      }
+      if (gridCleared) {
         this._applyGravityAndSpawn();
         this._refreshExposure();
+        this._updateOnboardingHint();
       }
       let sourced = 0;
       for (const p of pts) {
@@ -640,6 +643,7 @@
     useFreeze() {
       if (this.status !== 'playing' || this.paused) return false;
       if (this.freezeTimer > 4.5) return false;
+      if (this.getQueuedBallCount() === 0 && this.getBeltOccupiedCount() === 0) return false;
       this.freezeTimer = 6.0;
       this.fullTimer = 0;
       this.boostersUsed++;
@@ -675,8 +679,8 @@
           }
         }
       }
-      if (hit === 0) {
-        // Fallback so Hammer is ALWAYS rewarding: burst 1 exposed crate matching a front tray!
+      if (hit === 0 && this.getQueuedBallCount() < MAX_ACTIVE_BOXES * BALLS_PER_BLOCK) {
+        // Fallback so Hammer is ALWAYS rewarding when queue has room: burst 1 exposed matching crate!
         const want = new Set(this.columns.map((col) => col[0]?.color).filter(Boolean));
         let pick = null;
         for (let r = this.rows - 1; r >= 0 && !pick; r--) {
@@ -713,6 +717,7 @@
           this._emitRipple(center.x, center.y, '#ffe666', this.layout.cellSize * 1.0);
           this._applyGravityAndSpawn();
           this._refreshExposure();
+          this._updateOnboardingHint();
           hit = 1;
         }
       }
@@ -750,26 +755,32 @@
         }
         if (!placed) {
           this.beltSlots[i] = null;
+          const rx = this.layout.mouthX + (Math.random() - 0.5) * 140;
+          const ry = this.layout.funnelY - 40 - Math.random() * 55;
           this.funnelBalls.push({
             id: b.id, color: b.color,
-            x: this.layout.mouthX + (Math.random() - 0.5) * 140,
-            y: this.layout.funnelY - 40 - Math.random() * 55,
+            x: rx, y: ry, prevX: rx, prevY: ry,
             vx: (Math.random() - 0.5) * 60, vy: -40, r: this.layout.ballR,
-            prevX: this.layout.mouthX, prevY: this.layout.funnelY - 40
+            squash: 0, squashVel: 0, squashAngle: 0,
+            angle: 0, angularVel: (Math.random() - 0.5) * 6, lastBounce: 0
           });
         }
       }
-      this.useShuffle();
+      // Reorder helpful trays WITHOUT double-penalizing boostersUsed or AI skill score!
+      this._shuffleInternal();
       if (this.cb.onBooster) this.cb.onBooster('revive');
     }
 
     step(dt) {
       if (this.status === 'idle' || this.paused) return;
-      this.elapsed += dt;
+      // Keep particles/confetti alive on win, freeze timers & belt while fail/revive modal is open!
+      if (this.status === 'fail') return;
+      const isPlaying = this.status === 'playing';
+      if (isPlaying) this.elapsed += dt;
       if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 18);
       if (this.queueFullFlash > 0) this.queueFullFlash = Math.max(0, this.queueFullFlash - dt * 2);
 
-      if (this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+      if (isPlaying && this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
 
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
@@ -833,8 +844,9 @@
       const beltOcc = this.getBeltOccupiedCount();
       const targetMult = qLoad >= 1 ? 2.30 : (beltOcc >= 1 ? 1.55 : 0.75);
       const freezeFactor = this.freezeTimer > 0 ? 0.35 : 1.0;
-      const liveSpeedFactor = 1 + this.liveDiffBias * 0.32;
-      const targetSpeed = this.baseBeltSpeed * targetMult * freezeFactor * liveSpeedFactor;
+      const safeBias = Number.isFinite(this.liveDiffBias) ? Math.max(-0.4, Math.min(0.4, this.liveDiffBias)) : 0;
+      const liveSpeedFactor = Math.max(0.75, Math.min(1.25, 1 + safeBias * 0.32));
+      const targetSpeed = Math.max(0.15, Math.min(3.0, targetMult * freezeFactor * liveSpeedFactor)) * this.baseBeltSpeed;
       const damp = this.freezeTimer > 0 ? 9.5 : (qLoad >= 1 ? 9.0 : (beltOcc >= 1 ? 6.5 : 4.0));
       this.beltSpeed += (targetSpeed - this.beltSpeed) * Math.min(1, dt * damp);
       this.speedMultiplier = this.beltSpeed / this.baseBeltSpeed;
@@ -1315,7 +1327,17 @@
         if (fb.t < 1) continue;
         this.flyingBalls.splice(i, 1);
         const col = this.columns[fb.colIdx];
-        if (!col || !col.length || col[0].id !== fb.trayId) continue;
+        if (!col || !col.length || col[0].id !== fb.trayId) {
+          // Safety net: return ball to funnel instead of ever silently deleting it!
+          this.funnelBalls.push({
+            id: this.nextId++, color: fb.color,
+            x: this.layout.mouthX, y: this.layout.funnelY - 40,
+            prevX: this.layout.mouthX, prevY: this.layout.funnelY - 40,
+            vx: 0, vy: 20, r: this.layout.ballR,
+            squash: 0, squashVel: 0, squashAngle: 0, angle: 0, angularVel: 0, lastBounce: 0
+          });
+          continue;
+        }
         const tray = col[0];
         tray.holes[fb.holeIdx] = 'filled';
         tray.filled++;

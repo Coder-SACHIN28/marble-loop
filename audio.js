@@ -43,6 +43,7 @@
       this.bgmStep = 0;
       this.buffers = {};
       this.activeSources = new Set();
+      this.activeSfxOscs = new Set();
       this.loadedStarted = false;
       // Round-robin variation indices mirroring Unity AudioManager
       this.convIdx = 0;
@@ -120,6 +121,10 @@
           try { s.stop(0); } catch {}
         }
         this.activeSources.clear();
+        for (const o of this.activeSfxOscs) {
+          try { o.stop(0); } catch {}
+        }
+        this.activeSfxOscs.clear();
       }
       this._syncMasterGain();
     }
@@ -132,6 +137,7 @@
     setAdMuted(muted) {
       this.adMuted = !!muted;
       this._syncMasterGain();
+      if (!this.adMuted && this.musicOn && this.ctx && !this.bgmTimer) this.startMusic();
     }
 
     startMusic() {
@@ -147,7 +153,7 @@
     }
     stopMusic() { if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; } }
 
-    _tone(freq, peak, dur, type = 'triangle', delay = 0) {
+    _tone(freq, peak, dur, type = 'triangle', delay = 0, trackSfx = false) {
       if (!this.ctx || !this.master || this.ctx.state !== 'running' || this.adMuted) return;
       const t = this.ctx.currentTime + delay;
       const osc = this.ctx.createOscillator();
@@ -159,13 +165,17 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       osc.connect(gain);
       gain.connect(this.master);
+      if (trackSfx) {
+        this.activeSfxOscs.add(osc);
+        osc.onended = () => this.activeSfxOscs.delete(osc);
+      }
       osc.start(t);
       osc.stop(t + dur + 0.02);
     }
 
     _sfxTone(freq, peak, dur, type = 'triangle', delay = 0) {
       if (!this.sfxOn) return;
-      this._tone(freq, peak, dur, type, delay);
+      this._tone(freq, peak, dur, type, delay, true);
     }
 
     playBeltDrop() {
@@ -235,6 +245,8 @@
       gain.gain.setValueAtTime(0.14, t);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
       osc.connect(gain); gain.connect(this.master);
+      this.activeSfxOscs.add(osc);
+      osc.onended = () => this.activeSfxOscs.delete(osc);
       osc.start(t); osc.stop(t + 0.11);
     }
 

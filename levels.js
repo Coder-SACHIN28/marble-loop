@@ -40,8 +40,10 @@
     if (!p.enabled) {
       return { offset: 0, tier: 'Default', speedMult: 1.0, shuffleDelta: 0, score: Math.round(p.skillScore), winRate: p.played ? Math.round((p.wins / p.played) * 100) : 0 };
     }
+    const rawScore = Number(p.skillScore);
+    const safeScore = Number.isFinite(rawScore) ? Math.max(10, Math.min(98, rawScore)) : 50;
     const winRate = p.played > 0 ? p.wins / p.played : 0.65;
-    let offset = (p.skillScore - 50) / 150; // [-0.33 .. +0.33]
+    let offset = (safeScore - 50) / 150; // [-0.33 .. +0.33]
     if (p.winStreak >= 3) offset += Math.min(0.12, (p.winStreak - 2) * 0.04);
     if (p.lossStreak >= 2) offset -= Math.min(0.18, (p.lossStreak - 1) * 0.07);
     offset = Math.max(-0.25, Math.min(0.35, offset));
@@ -392,12 +394,12 @@
     { level: 11, seed: 1011, shuffleWindow: 4, board: ['# T Y O P #', 'G U* R? W B I', 'R> K G T^ O< U', 'Y # P* # G #', 'I O T U Y R', 'U R G* P O T'] },
     { level: 12, seed: 1012, shuffleWindow: 4, board: ['S:T,Y,G O U R S:I,P,K', '. R* G? W B .', 'U> P # O # T<', 'K G> Yv R^ I< O', 'T # B # U G', 'G Y P R O* T'] },
     { level: 13, seed: 1013, shuffleWindow: 4, board: ['G U T Y O P', 'O> R* G< I? K T', 'Y # B # # U', 'P Gv O> T* R< I', 'U T* # G # Y', 'R O G U P B'] },
-    { level: 14, seed: 1014, shuffleWindow: 4, board: ['# S:P,O,T G U S:Y,I,R #', 'O . K? R< W> . G', 'T> G # B # I> Y', 'Y I> Gv P^ O< R U', 'U # R* # T* # G', 'P R G Y I U T'] },
+    { level: 14, seed: 1014, shuffleWindow: 4, board: ['# S:P,O,T G U R S:Y,I,R #', 'O . K? R< W> . G', 'T> G # B # I> Y', 'Y I> Gv P^ O< R U', 'U # R* # T* # G', 'P R G Y I U T'] },
     { level: 15, seed: 1015, shuffleWindow: 4, board: ['S:R,G,T Y O # P I S:U,Y,B', '. G R? K< O? W .', 'T> U B # G P< R', 'O # Iv Yv U^ # T', 'R> B* G T Y K< O', 'K U P O G* R T', 'Y R T U B I G'] },
-    { level: 16, seed: 1016, shuffleWindow: 4, board: ['# # R O G # #', 'T> U* G< P Yv I< R', 'Y P K R* T O U', 'G # # # B # T', 'O> Rv Iv U< Gv P', 'U I T* O R B G', 'R G Y U T P O'] },
-    { level: 17, seed: 1017, shuffleWindow: 4, board: ['S:G,T,I U R O P S:Y,K,B', '. O* Y? T< G? R .', 'P> K # U # I> T', 'G T> Ov R^ B< U O', 'I # R* # G* # P', 'Y U P G T O R', 'R G O T U I Y'] },
+    { level: 16, seed: 1016, shuffleWindow: 4, board: ['# # R O G # #', 'T> U* G< P Yv I< R', 'Y P K R* T O U', 'G # # # B # T', 'O> Rv Iv U< Gv P Y', 'U I T* O R B G', 'R G Y U T P O'] },
+    { level: 17, seed: 1017, shuffleWindow: 4, board: ['S:G,T,I U R O P T S:Y,K,B', '. O* Y? T< G? R .', 'P> K # U # I> T', 'G T> Ov R^ B< U O', 'I # R* # G* # P', 'Y U P G T O R', 'R G O T U I Y'] },
     { level: 18, seed: 1018, shuffleWindow: 4, board: ['G O T Y R U', 'U> P* G> O? K I', 'R # # T # #', 'I> Yv Rv G< O> B', 'T B O* # P* U', 'O R G U Y T'] },
-    { level: 19, seed: 1019, shuffleWindow: 4, board: ['# R T G U Y #', 'O> I? P< W< B> K', 'G # U* # T* # R', 'Y P> G^ Ov R< U I', 'T R* # B # G* O', 'U O G Y P T R', 'R T Y U I G O'] },
+    { level: 19, seed: 1019, shuffleWindow: 4, board: ['# R T G U Y #', 'O> I? P< W< B> K R', 'G # U* # T* # R', 'Y P> G^ Ov R< U I', 'T R* # B # G* O', 'U O G Y P T R', 'R T Y U I G O'] },
     { level: 20, seed: 1020, shuffleWindow: 4, board: ['S:T,R,P G # O # U S:Y,G,I', '. Y R? T< K? O .', 'B> U* P # G I< R', 'O # Gv Yv R^ # T', 'I> T B* U P K< G', 'P R O G* T U Y', 'G U T I R O P'] },
     { level: 21, seed: 1021, shuffleWindow: 4, board: ['T O R G Y U P', 'P> U* Gv O? R I< T', 'G # Y # # O #', 'R I> Tv B< Gv U O', 'O # P* # R* # Y', 'Y T G U I P R', 'U R O T G Y P'] },
     { level: 22, seed: 1022, shuffleWindow: 4, board: ['# S:R,T,Y G O P S:U,I,G #', 'R . O? I< G> . T', 'Y> G # U* # B> O', 'P T> Ov G^ R< U I', 'U # B* # T* # Y', 'O R G Y P U T', 'G Y T U R O P'] },
