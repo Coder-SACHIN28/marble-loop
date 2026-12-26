@@ -187,6 +187,7 @@
     const valid = THEME_DEFS.some((t) => t.id === id) ? id : 'royal';
     state.theme = valid;
     if (el.gameStage) el.gameStage.setAttribute('data-theme', valid);
+    document.body.setAttribute('data-theme', valid);
     renderer.themeId = valid;
   }
   function showRewardModal(icon, title, msg, pill) {
