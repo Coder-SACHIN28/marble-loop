@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Marble Loop — Marble Conveyor Puzzle</title>
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=19">
   <!-- CrazyGames HTML5 SDK v3 (Basic Launch: lifecycle + cloud save only, zero ads) -->
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
 </head>
@@ -88,36 +88,42 @@
           <div class="hub-progress-card">
             <div class="hub-progress-top">
               <span class="star-total-pill" id="starTotalPill" aria-label="Total stars earned">★ 0 / 300</span>
-              <span class="hub-records" id="homeRecords">Streak: 0 • Cleared: 0</span>
+              <span class="home-chapter-pill" id="homeChapterPill">Chapter 1</span>
+              <span class="hub-records" id="homeRecords">🔥 0 • 🏁 0</span>
             </div>
             <div class="milestone-wrap home-milestone">
+              <div class="milestone-row-head">
+                <span class="milestone-label" id="milestoneLabel">Next Theme: Candy Pop (★ 0 / 15)</span>
+                <span class="milestone-pct" id="homePct">0%</span>
+              </div>
               <div class="milestone-track"><div class="milestone-fill" id="milestoneFill"></div></div>
-              <span class="milestone-label" id="milestoneLabel">Next Theme: Candy Pop (★ 0 / 15)</span>
             </div>
           </div>
 
           <!-- 2x2 Ethical Feature Hub Cards -->
           <div class="hub-grid">
             <button type="button" class="hub-card" id="btnDailyBonus" aria-label="Daily bonus chest">
-              <span class="hub-card-icon">🎁</span>
+              <span class="hub-tag" id="tagDailyBonus">FREE</span>
+              <span class="hub-icon-medallion m-gift">🎁</span>
               <span class="hub-card-title">Daily Gift</span>
               <span class="hub-card-sub" id="subDailyBonus">Ready • Free ◆</span>
             </button>
 
             <button type="button" class="hub-card" id="btnDailyStage" aria-label="Play daily challenge stage">
-              <span class="hub-card-icon">📅</span>
+              <span class="hub-tag" id="tagDailyStage">NEW</span>
+              <span class="hub-icon-medallion m-daily">📅</span>
               <span class="hub-card-title">Daily Stage</span>
               <span class="hub-card-sub" id="subDailyStage">+120 ◆ + Vacuum</span>
             </button>
 
             <button type="button" class="hub-card" id="btnThemes" aria-label="Open marble and belt themes">
-              <span class="hub-card-icon">🎨</span>
+              <span class="hub-icon-medallion m-theme">🎨</span>
               <span class="hub-card-title">Themes</span>
               <span class="hub-card-sub" id="subThemes">1 / 5 Unlocked</span>
             </button>
 
             <button type="button" class="hub-card" id="btnBadges" aria-label="View achievement badges">
-              <span class="hub-card-icon">🏆</span>
+              <span class="hub-icon-medallion m-badge">🏆</span>
               <span class="hub-card-title">Badges</span>
               <span class="hub-card-sub" id="subBadges">0 / 6 Earned</span>
             </button>
@@ -350,11 +356,11 @@
     </div>
   </dialog>
 
-  <script src="./sdk.js?v=18"></script>
-  <script src="./audio.js?v=18"></script>
-  <script src="./levels.js?v=18"></script>
-  <script src="./engine.js?v=18"></script>
-  <script src="./renderer.js?v=18"></script>
-  <script src="./app.js?v=18"></script>
+  <script src="./sdk.js?v=19"></script>
+  <script src="./audio.js?v=19"></script>
+  <script src="./levels.js?v=19"></script>
+  <script src="./engine.js?v=19"></script>
+  <script src="./renderer.js?v=19"></script>
+  <script src="./app.js?v=20"></script>
 </body>
 </html>

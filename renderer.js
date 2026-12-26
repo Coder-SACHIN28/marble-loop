@@ -102,8 +102,10 @@
       this._drawCompletingTrays(ctx, engine, L);
       this._drawFlyingBalls(ctx, engine);
       this._drawRipples(ctx, engine);
+      this._drawPowerBeams(ctx, engine);
       this._drawHintRing(ctx, engine, L);
       this._drawParticles(ctx, engine);
+      this._drawPowerFlash(ctx, engine);
       this._drawPopTexts(ctx, engine);
 
       ctx.restore();
@@ -885,6 +887,41 @@
         else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(0, 0, p.size * a, 0, Math.PI * 2); ctx.fill(); }
         ctx.restore();
       }
+    }
+
+    _drawPowerBeams(ctx, engine) {
+      if (!engine.powerBeams || !engine.powerBeams.length) return;
+      for (const bm of engine.powerBeams) {
+        const p = bm.t / bm.maxT;
+        const a = Math.max(0, 1 - p);
+        ctx.save();
+        ctx.globalAlpha = a * 0.85;
+        ctx.strokeStyle = bm.color;
+        ctx.lineWidth = Math.max(1.5, 6 * a);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bm.sx, bm.sy);
+        const mx = (bm.sx + bm.dx) / 2;
+        const my = Math.min(bm.sy, bm.dy) - 24;
+        ctx.quadraticCurveTo(mx, my, bm.dx, bm.dy);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(0.8, 2.2 * a);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    _drawPowerFlash(ctx, engine) {
+      if (!engine.powerFlash) return;
+      const pf = engine.powerFlash;
+      const a = Math.max(0, (1 - pf.t / pf.maxT) * 0.28);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = pf.color;
+      roundRect(ctx, 2, 2, STAGE_W - 4, STAGE_H - 4, 24);
+      ctx.fill();
+      ctx.restore();
     }
 
     _drawPopTexts(ctx, engine) {

@@ -389,11 +389,19 @@
     checkAndUnlockBadges({});
     const unlockedBadges = BADGE_DEFS.filter((b) => state.badges[b.id]).length;
     if (el.subBadges) el.subBadges.textContent = `${unlockedBadges} / ${BADGE_DEFS.length} Earned`;
-    if (el.homeRecords) el.homeRecords.textContent = `Streak: ${state.bestCombo} • Cleared: ${state.totalCleared}`;
-    if (el.btnHomePlay) el.btnHomePlay.textContent = `Play Stage ${Math.min(Levels.MAX_LEVELS, state.unlockedLevel)}`;
-
-    // Next-Theme Star Milestone Progress Bar
+    if (el.homeRecords) el.homeRecords.textContent = `🔥 ${state.bestCombo} • 🏁 ${state.totalCleared}`;
+    const elHomeCh = document.getElementById('homeChapterPill');
+    if (elHomeCh) elHomeCh.textContent = `Chapter ${Math.floor((Math.min(Levels.MAX_LEVELS, state.unlockedLevel) - 1) / Levels.CHAPTER_SIZE) + 1}`;
+    // Next-Theme Star Milestone Progress Bar (declared before reading nextTh!)
     const nextTh = THEME_DEFS.find((t) => totalStarsNow < t.reqStars);
+    const elHomePct = document.getElementById('homePct');
+    if (elHomePct) elHomePct.textContent = nextTh ? `${Math.min(100, Math.round((totalStarsNow / nextTh.reqStars) * 100))}%` : 'MAX';
+    const elGiftTag = document.getElementById('tagDailyBonus');
+    if (elGiftTag) elGiftTag.hidden = !dailyReady;
+    const elStageTag = document.getElementById('tagDailyStage');
+    if (elStageTag) elStageTag.hidden = dsDone;
+    if (el.btnHomePlay) el.btnHomePlay.textContent = `▶ Play Stage ${Math.min(Levels.MAX_LEVELS, state.unlockedLevel)}`;
+
     if (nextTh) {
       el.milestoneFill.style.width = `${Math.min(100, Math.round((totalStarsNow / nextTh.reqStars) * 100))}%`;
       el.milestoneLabel.textContent = `Next Theme: ${nextTh.name} (★ ${totalStarsNow} / ${nextTh.reqStars})`;
@@ -809,6 +817,15 @@
     else if (type === 'hammer') used = engine.useHammer();
 
     if (!used) { audio.playLocked(); return; }
+    // Tactile visual pop pulse on the exact power button pressed!
+    const btnMap = { magnet: el.btnMagnet, shuffle: el.btnShuffle, wand: el.btnWand, vacuum: el.btnVacuum, hammer: el.btnHammer };
+    const bEl = btnMap[type];
+    if (bEl) {
+      bEl.classList.remove('activated');
+      void bEl.offsetWidth;
+      bEl.classList.add('activated');
+      setTimeout(() => bEl.classList.remove('activated'), 460);
+    }
     if (have > 0) state.boosters[type] = have - 1;
     else state.coins -= BOOSTER_COST;
     persist();

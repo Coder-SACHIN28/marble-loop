@@ -139,6 +139,8 @@
       this.hintCell = null;
       this.screenShake = 0;
       this.queueFullFlash = 0;
+      this.powerFlash = null;   // { color, t, maxT } — subtle board-wide tint pulse when ANY power fires!
+      this.powerBeams = [];     // [{ sx, sy, dx, dy, color, t, maxT }] — glowing magnetic/vacuum suction arcs!
     }
 
     loadLevel(levelNum, adaptiveProfile = null, retryCount = 0, overrideData = null) {
@@ -221,6 +223,8 @@
       this.blockedFlash = null;
       this.screenShake = 0;
       this.queueFullFlash = 0;
+      this.powerFlash = null;
+      this.powerBeams = [];
       this.paused = false;
       this.status = 'playing';
 
@@ -547,7 +551,17 @@
           }
         }
       }
-      if (pulled > 0) { this.boostersUsed++; this._onSilentPowerUse(); this.fullTimer = 0; if (this.cb.onBooster) this.cb.onBooster('magnet'); }
+      if (pulled > 0) {
+        this.boostersUsed++;
+        this._onSilentPowerUse();
+        this.fullTimer = 0;
+        this.screenShake = Math.max(this.screenShake, 3.8);
+        this.powerFlash = { color: '#ff52a8', t: 0, maxT: 0.36 };
+        this._emitRipple(STAGE_W / 2, this.layout.belt.cy, '#ff6bbf', 190);
+        this._emitSparkles(STAGE_W / 2, this.layout.belt.cy, '#ff8fd1', 18);
+        this.popTexts.push({ text: 'MAGNET!', x: STAGE_W / 2, y: this.layout.belt.cy, isCombo: true, life: 0, maxLife: 0.95, color: '#ff2f8a', size: 28 });
+        if (this.cb.onBooster) this.cb.onBooster('magnet');
+      }
       return pulled > 0;
     }
 
@@ -573,7 +587,16 @@
     useShuffle() {
       if (this.status !== 'playing' || this.paused) return false;
       const changed = this._shuffleInternal();
-      if (changed > 0) { this.boostersUsed++; this._onSilentPowerUse(); if (this.cb.onBooster) this.cb.onBooster('shuffle'); }
+      if (changed > 0) {
+        this.boostersUsed++;
+        this._onSilentPowerUse();
+        this.screenShake = Math.max(this.screenShake, 3.0);
+        this.powerFlash = { color: '#ffd234', t: 0, maxT: 0.34 };
+        this._emitRipple(STAGE_W / 2, this.layout.trayAreaTop + this.layout.trayH * 0.6, '#18e0c8', 185);
+        this._emitSparkles(STAGE_W / 2, this.layout.trayAreaTop + this.layout.trayH * 0.6, '#ffe148', 20);
+        this.popTexts.push({ text: 'SHUFFLE!', x: STAGE_W / 2, y: this.layout.belt.cy, isCombo: true, life: 0, maxLife: 0.95, color: '#0cb8a4', size: 28 });
+        if (this.cb.onBooster) this.cb.onBooster('shuffle');
+      }
       return changed > 0;
     }
 
@@ -639,7 +662,20 @@
           sourced++;
         }
       }
-      if (sourced > 0) { this.boostersUsed++; this._onSilentPowerUse(); this.fullTimer = 0; if (this.cb.onBooster) this.cb.onBooster('wand'); return true; }
+      if (sourced > 0) {
+        this.boostersUsed++;
+        this._onSilentPowerUse();
+        this.fullTimer = 0;
+        this.screenShake = Math.max(this.screenShake, 4.2);
+        this.powerFlash = { color: '#ffe148', t: 0, maxT: 0.40 };
+        const tx = this.layout.trayColsX[targetCol] + this.layout.trayColW / 2;
+        const ty = this.layout.trayAreaTop + this.layout.trayH / 2;
+        this._emitRipple(tx, ty, '#ffe666', 110);
+        this._emitSparkles(tx, ty, '#ffe666', 24);
+        this.popTexts.push({ text: 'SURGE!', x: STAGE_W / 2, y: this.layout.belt.cy, isCombo: true, life: 0, maxLife: 0.95, color: '#f59e00', size: 30 });
+        if (this.cb.onBooster) this.cb.onBooster('wand');
+        return true;
+      }
       return false;
     }
 
@@ -692,8 +728,11 @@
 
           const p = slotToPoint(this.layout, i + this.beltOffset);
           this.beltSlots[i] = null;
-          this._emitSparkles(p.x, p.y, '#9bf2ff', 7);
-          this._emitRipple(p.x, p.y, '#33d6ff', 22);
+          const destX = this.layout.trayColsX[match.c] + this.layout.trayColW / 2;
+          const destY = this.layout.trayAreaTop + Math.min(4, match.idx) * this.layout.trayStackStep + this.layout.trayH / 2;
+          this.powerBeams.push({ sx: p.x, sy: p.y, dx: destX, dy: destY, color: '#33e6ff', t: 0, maxT: 0.42 });
+          this._emitSparkles(p.x, p.y, '#9bf2ff', 9);
+          this._emitRipple(p.x, p.y, '#33d6ff', 28);
 
           if (match.idx === 0) {
             // Front tray: launch gorgeous flying marble with comet trail!
@@ -728,18 +767,20 @@
         this.fullTimer = 0;
         this.boostersUsed++;
         this._onSilentPowerUse();
-        this.screenShake = Math.max(this.screenShake, 3.4);
+        this.screenShake = Math.max(this.screenShake, 4.5);
+        this.powerFlash = { color: '#33e0ff', t: 0, maxT: 0.42 };
         this.popTexts.push({
-          text: `-${sucked} Cleared!`,
+          text: `VACUUM -${sucked}!`,
           x: STAGE_W / 2,
           y: this.layout.belt.cy,
           isCombo: true,
           life: 0,
-          maxLife: 0.9,
-          color: '#00c4f0',
-          size: 24
+          maxLife: 1.0,
+          color: '#00a8e0',
+          size: 27
         });
-        this._emitRipple(STAGE_W / 2, this.layout.belt.cy, '#33d6ff', 165);
+        this._emitRipple(STAGE_W / 2, this.layout.belt.cy, '#33e6ff', 200);
+        this._emitSparkles(STAGE_W / 2, this.layout.belt.cy, '#a8f6ff', 24);
         if (this.cb.onBooster) this.cb.onBooster('vacuum');
         return true;
       }
@@ -815,7 +856,10 @@
         }
       }
       if (hit > 0) {
-        this.screenShake = Math.max(this.screenShake, 4.2);
+        this.screenShake = Math.max(this.screenShake, 5.6);
+        this.powerFlash = { color: '#ffe04d', t: 0, maxT: 0.42 };
+        this.popTexts.push({ text: 'SMASH!', x: STAGE_W / 2, y: this.layout.belt.cy, isCombo: true, life: 0, maxLife: 0.95, color: '#e67e00', size: 30 });
+        this._emitRipple(STAGE_W / 2, this.layout.boardOuter.y + this.layout.boardOuter.h * 0.48, '#ffe666', 180);
         this.boostersUsed++;
         this._onSilentPowerUse();
         if (this.cb.onIceCrack) this.cb.onIceCrack();
@@ -873,6 +917,14 @@
       if (isPlaying) this.elapsed += dt;
       if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 18);
       if (this.queueFullFlash > 0) this.queueFullFlash = Math.max(0, this.queueFullFlash - dt * 2);
+      if (this.powerFlash) {
+        this.powerFlash.t += dt;
+        if (this.powerFlash.t >= this.powerFlash.maxT) this.powerFlash = null;
+      }
+      for (let i = this.powerBeams.length - 1; i >= 0; i--) {
+        this.powerBeams[i].t += dt;
+        if (this.powerBeams[i].t >= this.powerBeams[i].maxT) this.powerBeams.splice(i, 1);
+      }
 
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
