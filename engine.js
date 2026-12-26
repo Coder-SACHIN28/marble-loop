@@ -1107,13 +1107,18 @@
             triggerBounce(ball, 0, 1, imp);
           }
 
-          // Angled funnel slopes with normal reflection + true rolling angular spin!
+          // Angled funnel slopes with normal reflection + ALWAYS-active downhill flow (zero slope stalling!)
           if (ball.y > slopeStartY - ball.r && ball.y <= L.funnelY + 2) {
             const t = Math.max(0, Math.min(1, (ball.y - slopeStartY) / (L.funnelY - slopeStartY)));
             const slopeXLeft = leftWall + t * (spoutLeft - leftWall);
             const slopeXRight = rightWall - t * (rightWall - spoutRight);
 
             const distL = (ball.x - slopeXLeft) * nxL;
+            if (distL < ball.r + 18) {
+              // Continuous gentle downhill roll even when resting calmly on the shallow slope!
+              ball.vx += 560 * subDt;
+              ball.vy += 120 * subDt;
+            }
             if (distL < ball.r) {
               const pen = ball.r - distL;
               ball.x += nxL * pen;
@@ -1121,10 +1126,9 @@
               const vn = ball.vx * nxL + ball.vy * nyL;
               if (vn < 0) {
                 const imp = -vn;
-                const rest = imp > 85 ? 0.54 : 0.14;
+                const rest = imp > 85 ? 0.50 : 0.10;
                 ball.vx -= (1 + rest) * vn * nxL;
                 ball.vy -= (1 + rest) * vn * nyL;
-                ball.vx += 350 * subDt;
                 const vt = ball.vx * (-nyL) + ball.vy * nxL;
                 ball.angularVel = vt / Math.max(6, ball.r);
                 triggerBounce(ball, nxL, nyL, imp);
@@ -1132,6 +1136,11 @@
             }
 
             const distR = (slopeXRight - ball.x) * (-nxR);
+            if (distR < ball.r + 18) {
+              // Continuous gentle downhill roll even when resting calmly on the shallow slope!
+              ball.vx -= 560 * subDt;
+              ball.vy += 120 * subDt;
+            }
             if (distR < ball.r) {
               const pen = ball.r - distR;
               ball.x += nxR * pen;
@@ -1139,15 +1148,21 @@
               const vn = ball.vx * nxR + ball.vy * nyR;
               if (vn < 0) {
                 const imp = -vn;
-                const rest = imp > 85 ? 0.54 : 0.14;
+                const rest = imp > 85 ? 0.50 : 0.10;
                 ball.vx -= (1 + rest) * vn * nxR;
                 ball.vy -= (1 + rest) * vn * nyR;
-                ball.vx -= 350 * subDt;
                 const vt = ball.vx * (-nyR) + ball.vy * nxR;
                 ball.angularVel = vt / Math.max(6, ball.r);
                 triggerBounce(ball, nxR, nyR, imp);
               }
             }
+          }
+
+          // Anti-arch spout singulation: gently funnels the throat zone downward so 2 marbles never jam side-by-side!
+          if (ball.y > L.funnelY - 40 && Math.abs(ball.x - L.mouthX) < 52) {
+            const dxM = L.mouthX - ball.x;
+            ball.vx += dxM * 12 * subDt;
+            ball.vy += 420 * subDt;
           }
 
           // Spout throat floor
@@ -1210,22 +1225,25 @@
       }
     }
 
-    /** Crisp vertical spout-to-belt drop (no oversized diagonal jump across the belt!) */
+    /** Smooth, zero-jam spout-to-belt intake: fills EVERY open slot passing underneath! */
     _feedBeltFromFunnel() {
       if (!this.funnelBalls.length) return;
       const L = this.layout;
 
-      let bestIdx = -1, bestDist = 36;
+      // Pick the deepest, closest marble in the spout throat zone (breaks granular arching!)
+      let bestIdx = -1, bestScore = Infinity;
       for (let i = 0; i < this.funnelBalls.length; i++) {
         const fb = this.funnelBalls[i];
-        if (fb.y < L.funnelY - 12 || Math.abs(fb.x - L.mouthX) > 24) continue;
-        const d = Math.hypot(fb.x - L.mouthX, fb.y - (L.funnelY + 12));
-        if (d < bestDist) { bestDist = d; bestIdx = i; }
+        if (fb.y < L.funnelY - 36 || Math.abs(fb.x - L.mouthX) > 40) continue;
+        const d = Math.hypot((fb.x - L.mouthX) * 0.85, fb.y - (L.funnelY + 18));
+        // Strongly prioritize marbles lower down in the throat
+        const score = d - Math.max(0, fb.y - (L.funnelY - 12)) * 0.9;
+        if (score < bestScore) { bestScore = score; bestIdx = i; }
       }
       if (bestIdx < 0) return;
 
-      // Match only the empty slot passing directly under the spout mouth!
-      let targetSlot = -1, minDx = 21;
+      // Generous top-rail slot matching so zero empty slots slip past at 2.0× Turbo speed!
+      let targetSlot = -1, minDx = 29;
       for (let i = 0; i < CONVEYOR_SLOTS; i++) {
         if (this.beltSlots[i] !== null) continue;
         const p = slotToPoint(L, i + this.beltOffset);
@@ -1243,7 +1261,7 @@
           sx: fb.x,
           sy: fb.y,
           t: 0,
-          dur: 0.105 // tight smooth vertical lock-in right into the moving socket!
+          dur: 0.085 // brisk silky vertical drop right into the moving socket!
         });
       }
     }
