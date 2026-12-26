@@ -286,8 +286,31 @@
       ctx.fill();
 
       if (portal.queue.length > 0) {
-        const nextCol = PALETTE[portal.queue[0]];
-        if (nextCol) this._drawMarble(ctx, 0, 1, s * 0.21, nextCol);
+        // Hide next-ball color and count: render a neutral glowing cave tunnel with subtle downward chevrons
+        const innerR = s * 0.28;
+        const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, innerR);
+        glow.addColorStop(0, `rgba(216, 178, 255, ${0.38 + Math.sin(now * 3.4) * 0.1})`);
+        glow.addColorStop(1, 'rgba(32, 12, 66, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.fill();
+
+        const drift = (now * 0.9) % 1;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let k = 0; k < 2; k++) {
+          const p = (drift + k * 0.5) % 1;
+          const cy = -s * 0.13 + p * s * 0.24;
+          const alpha = Math.sin(p * Math.PI) * 0.9;
+          ctx.strokeStyle = `rgba(244, 232, 255, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = Math.max(2.1, s * 0.055);
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.11, cy - s * 0.045);
+          ctx.lineTo(0, cy + s * 0.05);
+          ctx.lineTo(s * 0.11, cy - s * 0.045);
+          ctx.stroke();
+        }
       } else {
         ctx.fillStyle = 'rgba(255,255,255,0.5)';
         ctx.font = `900 ${Math.max(10, Math.round(s * 0.24))}px "Fredoka", sans-serif`;
