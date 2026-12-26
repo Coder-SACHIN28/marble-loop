@@ -5,7 +5,9 @@
   // Production Progression: Stage 1 unlocked; clear each stage to unlock the next!
   const DEV_UNLOCK_ALL = false;
   const BOOSTER_COST = 40;
-  const REVIVE_COST = 60;
+  // Fair, transparent escalating revive cap per run (resets cleanly on Retry / Next Stage!)
+  const REVIVE_COSTS = [60, 120];
+  const MAX_REVIVES_PER_RUN = REVIVE_COSTS.length;
   const STAR_REWARDS = { 1: 30, 2: 50, 3: 80 };
 
   const TIP_INFO = {
@@ -41,6 +43,16 @@
   const el = {
     levelBadge: document.getElementById('levelBadge'),
     coinCount: document.getElementById('coinCount'),
+    homeView: document.getElementById('homeView'),
+    btnHomePlay: document.getElementById('btnHomePlay'),
+    btnOpenMap: document.getElementById('btnOpenMap'),
+    btnMapHome: document.getElementById('btnMapHome'),
+    btnBackToHome: document.getElementById('btnBackToHome'),
+    homeRecords: document.getElementById('homeRecords'),
+    subDailyBonus: document.getElementById('subDailyBonus'),
+    subDailyStage: document.getElementById('subDailyStage'),
+    subThemes: document.getElementById('subThemes'),
+    subBadges: document.getElementById('subBadges'),
     mapView: document.getElementById('mapView'),
     playView: document.getElementById('playView'),
     mapScroll: document.getElementById('mapScroll'),
@@ -360,16 +372,25 @@
     const totalStarsNow = getTotalStars();
     applyTheme(totalStarsNow >= thDef.reqStars ? state.theme : 'royal');
 
-    // Daily Bonus & Daily Stage chip states (zero guilt — never resets!)
+    // Daily Bonus & Daily Stage cards (zero guilt — never resets!)
     const today = todayKey();
     const dailyReady = state.daily.lastClaimDate !== today;
-    el.btnDailyBonus.textContent = dailyReady ? '🎁 Daily' : '✓ Daily';
     el.btnDailyBonus.classList.toggle('ready', dailyReady);
     el.btnDailyBonus.classList.toggle('claimed', !dailyReady);
+    if (el.subDailyBonus) el.subDailyBonus.textContent = dailyReady ? 'Ready • Free ◆' : `✓ Claimed (${state.daily.totalClaimed})`;
 
     const dsDone = state.dailyStageDone === today;
-    el.btnDailyStage.textContent = dsDone ? '✓ Daily Done' : '📅 Daily Stage';
     el.btnDailyStage.classList.toggle('ready', !dsDone);
+    el.btnDailyStage.classList.toggle('claimed', dsDone);
+    if (el.subDailyStage) el.subDailyStage.textContent = dsDone ? '✓ Done Today' : '+120 ◆ + Vacuum';
+
+    const unlockedThemes = THEME_DEFS.filter((t) => totalStarsNow >= t.reqStars).length;
+    if (el.subThemes) el.subThemes.textContent = `${unlockedThemes} / ${THEME_DEFS.length} Unlocked`;
+    checkAndUnlockBadges({});
+    const unlockedBadges = BADGE_DEFS.filter((b) => state.badges[b.id]).length;
+    if (el.subBadges) el.subBadges.textContent = `${unlockedBadges} / ${BADGE_DEFS.length} Earned`;
+    if (el.homeRecords) el.homeRecords.textContent = `Streak: ${state.bestCombo} • Cleared: ${state.totalCleared}`;
+    if (el.btnHomePlay) el.btnHomePlay.textContent = `Play Stage ${Math.min(Levels.MAX_LEVELS, state.unlockedLevel)}`;
 
     // Next-Theme Star Milestone Progress Bar
     const nextTh = THEME_DEFS.find((t) => totalStarsNow < t.reqStars);
@@ -586,9 +607,21 @@
   window.addEventListener('pointerup', endMapDrag);
   window.addEventListener('pointercancel', endMapDrag);
 
+  function showHome() {
+    if (winTimer) { clearTimeout(winTimer); winTimer = null; }
+    sdk.gameplayStop();
+    el.playView.hidden = true;
+    el.mapView.hidden = true;
+    el.homeView.hidden = false;
+    engine.status = 'idle';
+    acc = 0;
+    syncHud();
+  }
+
   function showMap() {
     if (winTimer) { clearTimeout(winTimer); winTimer = null; }
     sdk.gameplayStop();
+    el.homeView.hidden = true;
     el.playView.hidden = true;
     el.mapView.hidden = false;
     engine.status = 'idle';
@@ -602,6 +635,7 @@
     let clamped = Math.max(1, Math.min(Levels.MAX_LEVELS, Math.floor(lvl)));
     if (!DEV_UNLOCK_ALL && clamped > state.unlockedLevel) clamped = state.unlockedLevel;
     state.activeChapter = Math.floor((clamped - 1) / Levels.CHAPTER_SIZE);
+    el.homeView.hidden = true;
     el.mapView.hidden = true;
     el.playView.hidden = false;
     acc = 0;
@@ -742,12 +776,21 @@
     });
     persist();
     syncHud();
-    const canAfford = state.coins >= REVIVE_COST;
+    const usedCount = engine.revivesUsed || 0;
+    const savesLeft = Math.max(0, MAX_REVIVES_PER_RUN - usedCount);
+    const nextCost = savesLeft > 0 ? REVIVE_COSTS[usedCount] : null;
+    const canAfford = nextCost !== null && state.coins >= nextCost;
     el.btnRevive.disabled = !canAfford;
-    el.btnRevive.textContent = canAfford ? `Save Belt (◆ ${REVIVE_COST})` : `Need ◆ ${REVIVE_COST} (Have ${state.coins})`;
-    el.reviveDesc.textContent = canAfford
-      ? `Spend ${REVIVE_COST} ◆ Tokens to clear the belt & continue, or retry for free!`
-      : 'Retry free or replay an earlier stage to earn more ◆ Tokens!';
+    if (nextCost === null) {
+      el.btnRevive.textContent = `Max Saves Used (${MAX_REVIVES_PER_RUN}/${MAX_REVIVES_PER_RUN})`;
+      el.reviveDesc.textContent = 'No more saves left on this run — hit Retry Stage to try again for free!';
+    } else if (canAfford) {
+      el.btnRevive.textContent = `Save Belt (◆ ${nextCost}) • ${savesLeft} left`;
+      el.reviveDesc.textContent = `Save ${usedCount + 1}/${MAX_REVIVES_PER_RUN}: spend ${nextCost} ◆ Tokens to clear the belt & continue, or retry for free!`;
+    } else {
+      el.btnRevive.textContent = `Need ◆ ${nextCost} (Have ${state.coins})`;
+      el.reviveDesc.textContent = 'Retry free or replay an earlier stage to earn more ◆ Tokens!';
+    }
     announce('Belt full! Buy a revive with tokens or retry stage.');
     if (!el.dlgRevive.open) el.dlgRevive.showModal();
   }
@@ -856,10 +899,27 @@
   });
 
   // Daily Challenge Stage
+  el.btnHomePlay.addEventListener('click', () => {
+    audio.unlock(); audio.playClick();
+    startStage(Math.min(Levels.MAX_LEVELS, state.unlockedLevel));
+  });
+  el.btnOpenMap.addEventListener('click', () => {
+    audio.unlock(); audio.playClick();
+    showMap();
+  });
+  el.btnMapHome.addEventListener('click', () => {
+    audio.unlock(); audio.playClick();
+    showHome();
+  });
+  el.btnBackToHome.addEventListener('click', () => {
+    el.dlgSettings.close();
+    showHome();
+  });
   el.btnDailyStage.addEventListener('click', () => {
     audio.unlock(); audio.playClick();
     if (winTimer) { clearTimeout(winTimer); winTimer = null; }
     const data = Levels.getDailyChallengeData(todayKey());
+    el.homeView.hidden = true;
     el.mapView.hidden = true;
     el.playView.hidden = false;
     acc = 0;
@@ -931,9 +991,12 @@
 
   el.btnRevive.addEventListener('click', () => {
     audio.unlock();
-    if (engine.status !== 'fail' || state.coins < REVIVE_COST) return;
+    const usedCount = engine.revivesUsed || 0;
+    if (engine.status !== 'fail' || usedCount >= MAX_REVIVES_PER_RUN) return;
+    const cost = REVIVE_COSTS[usedCount];
+    if (state.coins < cost) return;
     el.btnRevive.disabled = true;
-    state.coins -= REVIVE_COST;
+    state.coins -= cost;
     persist();
     syncHud();
     el.dlgRevive.close();
@@ -1017,8 +1080,8 @@
     audio.setMusic(state.music);
 
     const urlLvl = parseInt(new URLSearchParams(window.location.search).get('level') || '', 10);
-    if (urlLvl >= 1) { showMap(); startStage(urlLvl); }
-    else showMap();
+    if (urlLvl >= 1) { showHome(); startStage(urlLvl); }
+    else showHome();
     requestAnimationFrame(frame);
 
     sdk.loadingStart();

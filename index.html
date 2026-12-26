@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Marble Loop — Marble Conveyor Puzzle</title>
-  <link rel="stylesheet" href="./styles.css?v=15">
+  <link rel="stylesheet" href="./styles.css?v=18">
   <!-- CrazyGames HTML5 SDK v3 (Basic Launch: lifecycle + cloud save only, zero ads) -->
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
 </head>
@@ -45,9 +45,9 @@
       </header>
       <div class="audio-toast" id="audioToast" role="status" aria-live="polite" hidden></div>
 
-      <!-- Home / Winding Stage Map -->
-      <section class="map-view" id="mapView" aria-label="Stage selection map">
-        <div class="map-brand">
+      <!-- Dedicated Home Hub View (All 5 Ethical Retention Features at a Glance!) -->
+      <section class="home-view" id="homeView" aria-label="Marble Loop Home">
+        <div class="home-brand">
           <h1 class="brand-logo" aria-label="Marble Loop">
             <svg class="logo-svg" viewBox="0 0 380 112" role="img" aria-label="Marble Loop">
               <defs>
@@ -70,7 +70,6 @@
                 <radialGradient id="dotY" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#fff28a"/><stop offset="100%" stop-color="#f5aa00"/></radialGradient>
                 <radialGradient id="dotB" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="35%" stop-color="#7ed8ff"/><stop offset="100%" stop-color="#1967e5"/></radialGradient>
               </defs>
-              <!-- Decorative glossy marbles flanking logo -->
               <circle cx="42" cy="76" r="11" fill="url(#dotR)"/>
               <circle cx="338" cy="76" r="11" fill="url(#dotG)"/>
               <circle cx="72" cy="84" r="7" fill="url(#dotY)"/>
@@ -81,18 +80,61 @@
               </g>
             </svg>
           </h1>
-          <p class="map-subtitle" id="mapSubtitle">100 Stages • Showing 1–20 • Drag to Explore</p>
-          <div class="map-meta-row">
-            <span class="star-total-pill" id="starTotalPill" aria-label="Total stars earned">★ 0 / 300</span>
-            <button type="button" class="meta-chip" id="btnDailyBonus" aria-label="Daily bonus chest">🎁 Daily</button>
-            <button type="button" class="meta-chip" id="btnDailyStage" aria-label="Play daily challenge stage">📅 Daily Stage</button>
-            <button type="button" class="meta-chip" id="btnThemes" aria-label="Open marble and belt themes">🎨 Themes</button>
-            <button type="button" class="meta-chip" id="btnBadges" aria-label="View achievement badges">🏆 Badges</button>
+          <p class="home-tagline">100 Stages • 20-Slot Belt • Zero Ads</p>
+        </div>
+
+        <div class="home-scroll">
+          <!-- Feature 5: Star Milestone & Personal Records Card -->
+          <div class="hub-progress-card">
+            <div class="hub-progress-top">
+              <span class="star-total-pill" id="starTotalPill" aria-label="Total stars earned">★ 0 / 300</span>
+              <span class="hub-records" id="homeRecords">Streak: 0 • Cleared: 0</span>
+            </div>
+            <div class="milestone-wrap home-milestone">
+              <div class="milestone-track"><div class="milestone-fill" id="milestoneFill"></div></div>
+              <span class="milestone-label" id="milestoneLabel">Next Theme: Candy Pop (★ 0 / 15)</span>
+            </div>
           </div>
-          <div class="milestone-wrap" aria-label="Next theme star milestone">
-            <div class="milestone-track"><div class="milestone-fill" id="milestoneFill"></div></div>
-            <span class="milestone-label" id="milestoneLabel">Next Theme: Candy Pop (★ 0 / 15)</span>
+
+          <!-- 2x2 Ethical Feature Hub Cards -->
+          <div class="hub-grid">
+            <button type="button" class="hub-card" id="btnDailyBonus" aria-label="Daily bonus chest">
+              <span class="hub-card-icon">🎁</span>
+              <span class="hub-card-title">Daily Gift</span>
+              <span class="hub-card-sub" id="subDailyBonus">Ready • Free ◆</span>
+            </button>
+
+            <button type="button" class="hub-card" id="btnDailyStage" aria-label="Play daily challenge stage">
+              <span class="hub-card-icon">📅</span>
+              <span class="hub-card-title">Daily Stage</span>
+              <span class="hub-card-sub" id="subDailyStage">+120 ◆ + Vacuum</span>
+            </button>
+
+            <button type="button" class="hub-card" id="btnThemes" aria-label="Open marble and belt themes">
+              <span class="hub-card-icon">🎨</span>
+              <span class="hub-card-title">Themes</span>
+              <span class="hub-card-sub" id="subThemes">1 / 5 Unlocked</span>
+            </button>
+
+            <button type="button" class="hub-card" id="btnBadges" aria-label="View achievement badges">
+              <span class="hub-card-icon">🏆</span>
+              <span class="hub-card-title">Badges</span>
+              <span class="hub-card-sub" id="subBadges">0 / 6 Earned</span>
+            </button>
           </div>
+        </div>
+
+        <div class="home-footer">
+          <button type="button" class="cta-play" id="btnHomePlay">Play Stage 1</button>
+          <button type="button" class="btn-secondary home-map-btn" id="btnOpenMap">🗺️ Stage Map (100 Stages)</button>
+        </div>
+      </section>
+
+      <!-- Winding Stage Map -->
+      <section class="map-view" id="mapView" hidden aria-label="Stage selection map">
+        <div class="map-brand">
+          <h2 class="map-heading">Stage Map</h2>
+          <p class="map-subtitle" id="mapSubtitle">Chapter 1 • Stages 1–20 • Drag to Explore</p>
           <div class="chapter-strip" id="chapterStrip" role="tablist" aria-label="Stage chapters"></div>
         </div>
 
@@ -103,8 +145,9 @@
           </div>
         </div>
 
-        <div class="map-footer">
-          <button type="button" class="cta-play" id="btnPlayNext">Play Stage 1</button>
+        <div class="map-footer map-footer-row">
+          <button type="button" class="btn-secondary map-home-btn" id="btnMapHome" aria-label="Back to Home">🏠 Home</button>
+          <button type="button" class="cta-play btn-compact" id="btnPlayNext">Play Stage 1</button>
         </div>
       </section>
 
@@ -209,6 +252,7 @@
           <button type="button" class="btn-secondary" id="btnRestartLevel" autofocus>Restart Stage</button>
           <button type="button" class="btn-secondary" id="btnBackToMap">Stage Map</button>
         </div>
+        <button type="button" class="btn-secondary btn-wide" id="btnBackToHome" style="align-self:center">🏠 Home</button>
         <div class="score-footer" id="bestStats">Best Streak: 0 • Total Cleared: 0</div>
       </div>
     </div>
@@ -306,11 +350,11 @@
     </div>
   </dialog>
 
-  <script src="./sdk.js?v=17"></script>
-  <script src="./audio.js?v=17"></script>
-  <script src="./levels.js?v=17"></script>
-  <script src="./engine.js?v=17"></script>
-  <script src="./renderer.js?v=17"></script>
-  <script src="./app.js?v=17"></script>
+  <script src="./sdk.js?v=18"></script>
+  <script src="./audio.js?v=18"></script>
+  <script src="./levels.js?v=18"></script>
+  <script src="./engine.js?v=18"></script>
+  <script src="./renderer.js?v=18"></script>
+  <script src="./app.js?v=18"></script>
 </body>
 </html>
