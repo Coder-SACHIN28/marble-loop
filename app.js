@@ -55,17 +55,18 @@
     btnMute: document.getElementById('btnMute'),
     iconSoundOn: document.getElementById('iconSoundOn'),
     iconSoundOff: document.getElementById('iconSoundOff'),
+    audioToast: document.getElementById('audioToast'),
     canvas: document.getElementById('gameCanvas'),
     liveAnnouncer: document.getElementById('liveAnnouncer'),
     btnMagnet: document.getElementById('btnMagnet'),
     btnShuffle: document.getElementById('btnShuffle'),
     btnWand: document.getElementById('btnWand'),
-    btnFreeze: document.getElementById('btnFreeze'),
+    btnVacuum: document.getElementById('btnVacuum'),
     btnHammer: document.getElementById('btnHammer'),
     badgeMagnet: document.getElementById('badgeMagnet'),
     badgeShuffle: document.getElementById('badgeShuffle'),
     badgeWand: document.getElementById('badgeWand'),
-    badgeFreeze: document.getElementById('badgeFreeze'),
+    badgeVacuum: document.getElementById('badgeVacuum'),
     badgeHammer: document.getElementById('badgeHammer'),
     dlgSettings: document.getElementById('dlgSettings'),
     btnSettingsClose: document.getElementById('btnSettingsClose'),
@@ -102,7 +103,7 @@
     activeChapter: 0, // 0 => 1..20, 1 => 21..40, 2 => 41..60, 3 => 61..80, 4 => 81..100
     stars: {},
     coins: 240,
-    boosters: { magnet: 3, shuffle: 3, wand: 3, freeze: 3, hammer: 3 },
+    boosters: { magnet: 3, shuffle: 3, wand: 3, vacuum: 3, hammer: 3 },
     sfx: true,
     music: true,
     seenTips: {},
@@ -149,9 +150,13 @@
     state.activeChapter = clampInt(raw.activeChapter, 0, maxCh, maxCh);
     state.coins = clampInt(raw.coins, 0, 999999, state.coins);
     if (isPlainObj(raw.boosters)) {
-      const cleanB = { magnet: 3, shuffle: 3, wand: 3, freeze: 3, hammer: 3 };
+      const cleanB = { magnet: 3, shuffle: 3, wand: 3, vacuum: 3, hammer: 3 };
       for (const k of Object.keys(cleanB)) {
         if (k in raw.boosters) cleanB[k] = clampInt(raw.boosters[k], 0, 999, cleanB[k]);
+      }
+      // Carry over old Freeze charges into the new Vacuum power!
+      if (!('vacuum' in raw.boosters) && 'freeze' in raw.boosters) {
+        cleanB.vacuum = clampInt(raw.boosters.freeze, 0, 999, 3);
       }
       state.boosters = cleanB;
     }
@@ -223,6 +228,7 @@
 
     const anyOn = state.sfx || state.music;
     el.btnMute.setAttribute('aria-pressed', String(!anyOn));
+    el.btnMute.setAttribute('title', anyOn ? 'Sound ON (click to Mute)' : 'MUTED (click to Unmute)');
     el.iconSoundOn.toggleAttribute('hidden', !anyOn);
     el.iconSoundOff.toggleAttribute('hidden', anyOn);
 
@@ -240,7 +246,7 @@
       ['magnet', el.badgeMagnet],
       ['shuffle', el.badgeShuffle],
       ['wand', el.badgeWand],
-      ['freeze', el.badgeFreeze],
+      ['vacuum', el.badgeVacuum],
       ['hammer', el.badgeHammer]
     ]) {
       const cnt = state.boosters[k] || 0;
@@ -535,7 +541,7 @@
     if (type === 'magnet') used = engine.useMagnet();
     else if (type === 'shuffle') used = engine.useShuffle();
     else if (type === 'wand') used = engine.useWand();
-    else if (type === 'freeze') used = engine.useFreeze();
+    else if (type === 'vacuum') used = engine.useVacuum();
     else if (type === 'hammer') used = engine.useHammer();
 
     if (!used) { audio.playLocked(); return; }
@@ -549,6 +555,15 @@
     audio.unlock(); audio.playClick();
     startStage(DEV_UNLOCK_ALL ? (state.activeChapter * Levels.CHAPTER_SIZE + 1) : Math.min(Levels.MAX_LEVELS, state.unlockedLevel));
   });
+  let audioToastTimer = null;
+  function showAudioToast(isOn) {
+    if (!el.audioToast) return;
+    el.audioToast.textContent = isOn ? '🔊 Sound ON' : '🔇 Muted';
+    el.audioToast.classList.toggle('muted', !isOn);
+    el.audioToast.hidden = false;
+    if (audioToastTimer) clearTimeout(audioToastTimer);
+    audioToastTimer = setTimeout(() => { el.audioToast.hidden = true; audioToastTimer = null; }, 1200);
+  }
   el.btnMute.addEventListener('click', () => {
     const anyOn = state.sfx || state.music;
     const nextOn = !anyOn;
@@ -562,6 +577,7 @@
     }
     persist();
     syncHud();
+    showAudioToast(nextOn);
   });
   el.btnSettings.addEventListener('click', () => {
     audio.unlock(); audio.playClick();
@@ -616,7 +632,7 @@
   el.btnMagnet.addEventListener('click', () => tryBooster('magnet'));
   el.btnShuffle.addEventListener('click', () => tryBooster('shuffle'));
   el.btnWand.addEventListener('click', () => tryBooster('wand'));
-  el.btnFreeze.addEventListener('click', () => tryBooster('freeze'));
+  el.btnVacuum.addEventListener('click', () => tryBooster('vacuum'));
   el.btnHammer.addEventListener('click', () => tryBooster('hammer'));
 
   window.addEventListener('keydown', (e) => {
@@ -627,7 +643,7 @@
     if (e.key === '1') tryBooster('magnet');
     else if (e.key === '2') tryBooster('shuffle');
     else if (e.key === '3') tryBooster('wand');
-    else if (e.key === '4') tryBooster('freeze');
+    else if (e.key === '4') tryBooster('vacuum');
     else if (e.key === '5') tryBooster('hammer');
     else if (e.key.toLowerCase() === 'r') {
       if (engine.status === 'playing' && engine.taps >= 3) {

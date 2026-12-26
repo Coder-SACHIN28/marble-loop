@@ -251,10 +251,11 @@
     }
 
     playBooster(kind) {
-      if (kind === 'freeze') {
-        this._sfxTone(1046.5, 0.11, 0.26, 'sine', 0);
-        this._sfxTone(1318.5, 0.10, 0.30, 'triangle', 0.05);
-        this._sfxTone(1568.0, 0.09, 0.34, 'sine', 0.11);
+      if (kind === 'vacuum') {
+        this._sfxTone(320, 0.12, 0.14, 'sine', 0);
+        this._sfxTone(540, 0.12, 0.14, 'triangle', 0.05);
+        this._sfxTone(820, 0.11, 0.18, 'sine', 0.10);
+        this._sfxTone(1174, 0.10, 0.22, 'triangle', 0.15);
         return;
       }
       if (kind === 'hammer') {

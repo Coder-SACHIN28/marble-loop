@@ -128,7 +128,6 @@
       this.lastTapTime = 0;
       this.avgTapInterval = 1.6;
       this.liveAdjustCount = 0;
-      this.freezeTimer = 0;    // Cryo-Freeze booster duration (seconds)
       this.totalBlocks = 0;
       this.clearedBlocks = 0;
       this.totalTrays = 0;
@@ -161,7 +160,6 @@
       this.lastTapTime = 0;
       this.avgTapInterval = 1.6;
       this.liveAdjustCount = 0;
-      this.freezeTimer = 0;
       this.boostersUsed = 0;
       this.revivesUsed = 0;
       this.peakBeltRatio = 0;
@@ -639,18 +637,106 @@
       return false;
     }
 
-    /** New Booster 4: Cryo-Freeze — slows the conveyor belt to 0.35× for 6.0 seconds! */
-    useFreeze() {
+    /** Power 4: Vacuum — sucks up to 6 clogging belt marbles (biggest color first) directly into ANY matching tray (front or deep!), freeing belt space with 100% parity! */
+    useVacuum() {
       if (this.status !== 'playing' || this.paused) return false;
-      if (this.freezeTimer > 4.5) return false;
-      if (this.getQueuedBallCount() === 0 && this.getBeltOccupiedCount() === 0) return false;
-      this.freezeTimer = 6.0;
-      this.fullTimer = 0;
-      this.boostersUsed++;
-      this._emitRipple(STAGE_W / 2, this.layout.belt.cy, '#7be8ff', 175);
-      this._emitSparkles(STAGE_W / 2, this.layout.belt.cy, '#b8f4ff', 22);
-      if (this.cb.onBooster) this.cb.onBooster('freeze');
-      return true;
+      const beltCounts = {};
+      for (const b of this.beltSlots) {
+        if (b && !b.incoming) beltCounts[b.color] = (beltCounts[b.color] || 0) + 1;
+      }
+      // Also consider funnel if belt has very few marbles
+      if (Object.keys(beltCounts).length === 0) return false;
+
+      // Sort clogging colors from most abundant to least abundant
+      const colorsByLoad = Object.keys(beltCounts).sort((a, b) => beltCounts[b] - beltCounts[a]);
+      const MAX_SUCK = 6;
+      let sucked = 0;
+
+      // Helper to find ANY tray with an open null hole matching `color` (front first, then deeper stack!)
+      const findMatchingTray = (color) => {
+        for (let c = 0; c < NUM_COLUMNS; c++) {
+          const col = this.columns[c];
+          if (col[0] && col[0].color === color) {
+            for (let h = 0; h < HOLES_PER_TRAY; h++) if (col[0].holes[h] === null) return { c, idx: 0, h, tray: col[0] };
+          }
+        }
+        for (let idx = 1; idx < 120; idx++) {
+          let anyAtIdx = false;
+          for (let c = 0; c < NUM_COLUMNS; c++) {
+            const tr = this.columns[c][idx];
+            if (!tr) continue;
+            anyAtIdx = true;
+            if (tr.color === color) {
+              for (let h = 0; h < HOLES_PER_TRAY; h++) if (tr.holes[h] === null) return { c, idx, h, tray: tr };
+            }
+          }
+          if (!anyAtIdx) break;
+        }
+        return null;
+      };
+
+      const completedDeep = [];
+      for (const targetColor of colorsByLoad) {
+        if (sucked >= MAX_SUCK) break;
+        for (let i = 0; i < CONVEYOR_SLOTS && sucked < MAX_SUCK; i++) {
+          const b = this.beltSlots[i];
+          if (!b || b.incoming || b.color !== targetColor) continue;
+          const match = findMatchingTray(targetColor);
+          if (!match) break;
+
+          const p = slotToPoint(this.layout, i + this.beltOffset);
+          this.beltSlots[i] = null;
+          this._emitSparkles(p.x, p.y, '#9bf2ff', 7);
+          this._emitRipple(p.x, p.y, '#33d6ff', 22);
+
+          if (match.idx === 0) {
+            // Front tray: launch gorgeous flying marble with comet trail!
+            const h = this._reserveTrayHole(match.c, targetColor);
+            if (h >= 0) this._launchBallToTray(p.x, p.y, targetColor, match.c, h, match.tray.id, 0.22 + sucked * 0.03);
+          } else {
+            // Deeper tray: pack straight inside & auto-complete if all 3 holes fill!
+            match.tray.holes[match.h] = 'filled';
+            match.tray.filled++;
+            if (match.tray.filled >= HOLES_PER_TRAY) completedDeep.push(match.tray.id);
+          }
+          sucked++;
+        }
+      }
+
+      if (sucked > 0) {
+        // Remove any deeper trays completed by Vacuum cleanly (keeping exact parity!)
+        if (completedDeep.length > 0) {
+          const doneSet = new Set(completedDeep);
+          for (let c = 0; c < NUM_COLUMNS; c++) {
+            const col = this.columns[c];
+            for (let idx = col.length - 1; idx >= 0; idx--) {
+              if (doneSet.has(col[idx].id)) {
+                col.splice(idx, 1);
+                this.clearedTrays++;
+              }
+            }
+          }
+          this._pushCombo();
+          if (this.cb.onTrayComplete) this.cb.onTrayComplete(this.comboCount);
+        }
+        this.fullTimer = 0;
+        this.boostersUsed++;
+        this.screenShake = Math.max(this.screenShake, 3.4);
+        this.popTexts.push({
+          text: `-${sucked} Cleared!`,
+          x: STAGE_W / 2,
+          y: this.layout.belt.cy,
+          isCombo: true,
+          life: 0,
+          maxLife: 0.9,
+          color: '#00c4f0',
+          size: 24
+        });
+        this._emitRipple(STAGE_W / 2, this.layout.belt.cy, '#33d6ff', 165);
+        if (this.cb.onBooster) this.cb.onBooster('vacuum');
+        return true;
+      }
+      return false;
     }
 
     /** New Booster 5: Hammer — cracks ALL Ice shells & reveals ALL Mystery crates (or pops 1 matching crate!) */
@@ -780,8 +866,6 @@
       if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 18);
       if (this.queueFullFlash > 0) this.queueFullFlash = Math.max(0, this.queueFullFlash - dt * 2);
 
-      if (isPlaying && this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
-
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
           const cell = this.grid[r][c];
@@ -839,15 +923,14 @@
       //   1. Empty trail + empty funnel  -> SLOW / calm idle (0.75×)
       //   2. Any ball on trail (no queue)-> FAST (1.55×)
       //   3. Balls queued in upper funnel-> EXTRA FAST (2.30×)
-      // Multiplied cleanly by Cryo-Freeze (0.35×) and subtle silent AI bias.
+      // Multiplied cleanly by subtle silent AI bias.
       const qLoad = this.getQueuedBallCount();
       const beltOcc = this.getBeltOccupiedCount();
       const targetMult = qLoad >= 1 ? 2.30 : (beltOcc >= 1 ? 1.55 : 0.75);
-      const freezeFactor = this.freezeTimer > 0 ? 0.35 : 1.0;
       const safeBias = Number.isFinite(this.liveDiffBias) ? Math.max(-0.4, Math.min(0.4, this.liveDiffBias)) : 0;
       const liveSpeedFactor = Math.max(0.75, Math.min(1.25, 1 + safeBias * 0.32));
-      const targetSpeed = Math.max(0.15, Math.min(3.0, targetMult * freezeFactor * liveSpeedFactor)) * this.baseBeltSpeed;
-      const damp = this.freezeTimer > 0 ? 9.5 : (qLoad >= 1 ? 9.0 : (beltOcc >= 1 ? 6.5 : 4.0));
+      const targetSpeed = Math.max(0.15, Math.min(3.0, targetMult * liveSpeedFactor)) * this.baseBeltSpeed;
+      const damp = qLoad >= 1 ? 9.0 : (beltOcc >= 1 ? 6.5 : 4.0);
       this.beltSpeed += (targetSpeed - this.beltSpeed) * Math.min(1, dt * damp);
       this.speedMultiplier = this.beltSpeed / this.baseBeltSpeed;
 
@@ -1375,7 +1458,6 @@
         peakBeltRatio: Number(this.peakBeltRatio.toFixed(2)),
         liveDiffBias: Number(this.liveDiffBias.toFixed(2)),
         liveAdjustCount: this.liveAdjustCount,
-        freezeTimer: Number(this.freezeTimer.toFixed(2)),
         mercyActive: this.mercyActive
       };
     }

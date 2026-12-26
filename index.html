@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Marble Loop — Marble Conveyor Puzzle</title>
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="stylesheet" href="./styles.css?v=15">
   <!-- CrazyGames HTML5 SDK v3 (Basic Launch: lifecycle + cloud save only, zero ads) -->
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async></script>
 </head>
@@ -31,16 +31,19 @@
             <span class="coin-dot" aria-hidden="true">◆</span>
             <span id="coinCount">240</span>
           </div>
-          <button type="button" class="icon-btn" id="btnMute" aria-label="Toggle audio" aria-pressed="false">
+          <button type="button" class="icon-btn" id="btnMute" aria-label="Toggle audio" aria-pressed="false" title="Sound ON">
             <svg id="iconSoundOn" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02ZM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77Z"/>
+              <path d="M3 9v6h4l5 5V4L7 9H3Z"/>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7M18.3 5.7a9 9 0 0 1 0 12.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
             </svg>
             <svg id="iconSoundOff" viewBox="0 0 24 24" aria-hidden="true" hidden>
-              <path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63Zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71ZM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3ZM12 4 9.91 6.09 12 8.18V4Z"/>
+              <path d="M3 9v6h4l5 5V4L7 9H3Z"/>
+              <path d="M16 9l5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
             </svg>
           </button>
         </div>
       </header>
+      <div class="audio-toast" id="audioToast" role="status" aria-live="polite" hidden></div>
 
       <!-- Home / Winding Stage Map -->
       <section class="map-view" id="mapView" aria-label="Stage selection map">
@@ -145,22 +148,19 @@
             <span class="booster-label">Surge</span>
           </button>
 
-          <button type="button" class="booster-btn" id="btnFreeze" aria-label="Freeze booster: slows conveyor belt for 6 seconds">
+          <button type="button" class="booster-btn" id="btnVacuum" aria-label="Vacuum booster: clears up to 6 clogging belt marbles straight into matching trays">
             <svg viewBox="0 0 64 64" class="booster-svg" aria-hidden="true">
-              <g stroke="#0e8bc4" stroke-width="6.5" stroke-linecap="round">
-                <line x1="32" y1="9" x2="32" y2="55"/>
-                <line x1="12" y1="20.5" x2="52" y2="43.5"/>
-                <line x1="52" y1="20.5" x2="12" y2="43.5"/>
-              </g>
-              <g stroke="#a8f3ff" stroke-width="3.6" stroke-linecap="round">
-                <line x1="32" y1="9" x2="32" y2="55"/>
-                <line x1="12" y1="20.5" x2="52" y2="43.5"/>
-                <line x1="52" y1="20.5" x2="12" y2="43.5"/>
-              </g>
-              <circle cx="32" cy="32" r="7.5" fill="#fff" stroke="#18b4ed" stroke-width="2.6"/>
+              <defs>
+                <linearGradient id="vacG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#47e8ff"/><stop offset="100%" stop-color="#0b87d6"/></linearGradient>
+              </defs>
+              <path d="M32 10c13 0 22 6.5 22 14.5S42 36 32 36c-7.5 0-13.5-3.2-13.5-7.6 0-3.2 3.2-5.6 7.5-5.6 3.5 0 6.2 1.8 6.2 4.2" fill="none" stroke="url(#vacG)" stroke-width="6.5" stroke-linecap="round"/>
+              <path d="M32 36c6.5 0 11.5 3.5 11.5 7.5S37.5 51 32 51c-4.2 0-7.4-1.8-8.2-4.2" fill="none" stroke="#18c9ff" stroke-width="5.2" stroke-linecap="round"/>
+              <circle cx="14" cy="19" r="4" fill="#ff5475"/>
+              <circle cx="51" cy="40" r="3.6" fill="#ffd234"/>
+              <circle cx="21" cy="52" r="3" fill="#2ee89a"/>
             </svg>
-            <span class="booster-badge" id="badgeFreeze">3</span>
-            <span class="booster-label">Freeze</span>
+            <span class="booster-badge" id="badgeVacuum">3</span>
+            <span class="booster-label">Vacuum</span>
           </button>
 
           <button type="button" class="booster-btn" id="btnHammer" aria-label="Hammer booster: shatters all ice shells and reveals mystery crates">
@@ -259,11 +259,11 @@
     </div>
   </dialog>
 
-  <script src="./sdk.js?v=14"></script>
-  <script src="./audio.js?v=14"></script>
-  <script src="./levels.js?v=14"></script>
-  <script src="./engine.js?v=14"></script>
-  <script src="./renderer.js?v=14"></script>
-  <script src="./app.js?v=14"></script>
+  <script src="./sdk.js?v=15"></script>
+  <script src="./audio.js?v=15"></script>
+  <script src="./levels.js?v=15"></script>
+  <script src="./engine.js?v=15"></script>
+  <script src="./renderer.js?v=15"></script>
+  <script src="./app.js?v=15"></script>
 </body>
 </html>

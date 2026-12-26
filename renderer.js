@@ -180,7 +180,7 @@
 
       // Adrenaline clutch crimson pulse around the board when belt reaches 17+/20!
       const beltOcc = engine.getBeltOccupiedCount();
-      if (beltOcc >= CONVEYOR_SLOTS - 3 && engine.status === 'playing' && engine.freezeTimer <= 0) {
+      if (beltOcc >= CONVEYOR_SLOTS - 3 && engine.status === 'playing') {
         const pulse = 0.28 + 0.34 * (0.5 + 0.5 * Math.sin(engine.elapsed * 11));
         roundRect(ctx, b.x - 3, b.y - 3, b.w + 6, b.h + 6, b.r + 3);
         ctx.strokeStyle = `rgba(255, 68, 96, ${pulse.toFixed(3)})`;
@@ -528,16 +528,11 @@
       const bx = bt.cx - bt.w / 2, by = bt.cy - bt.h / 2;
       const occ = engine.getBeltOccupiedCount();
       const danger = occ >= CONVEYOR_SLOTS - 4;
-      const frozen = engine.freezeTimer > 0;
-      const turbo = !frozen && engine.speedMultiplier > 1.22;
+      const turbo = engine.speedMultiplier > 1.22;
 
       ctx.save();
-      // Cryo-Freeze icy glow or Turbo warm golden aura around track!
-      if (frozen) {
-        roundRect(ctx, bx - 5, by - 5, bt.w + 10, bt.h + 10, bt.r + 5);
-        ctx.fillStyle = `rgba(110, 232, 255, ${0.22 + 0.1 * Math.sin(engine.elapsed * 8)})`;
-        ctx.fill();
-      } else if (turbo) {
+      // Turbo warm golden aura around track when draining fast!
+      if (turbo) {
         roundRect(ctx, bx - 4, by - 4, bt.w + 8, bt.h + 8, bt.r + 4);
         ctx.fillStyle = `rgba(255, 204, 51, ${0.18 + 0.14 * Math.sin(engine.elapsed * 14)})`;
         ctx.fill();
@@ -551,11 +546,7 @@
       // Sleek metallic track housing
       roundRect(ctx, bx, by, bt.w, bt.h, bt.r);
       const mg = ctx.createLinearGradient(0, by, 0, by + bt.h);
-      if (frozen) {
-        mg.addColorStop(0, '#8fefff');
-        mg.addColorStop(0.5, '#27a3d4');
-        mg.addColorStop(1, '#126491');
-      } else if (danger) {
+      if (danger) {
         const pulse = Math.sin(engine.elapsed * 12) > 0;
         mg.addColorStop(0, pulse ? '#ff8b9e' : '#556985');
         mg.addColorStop(1, pulse ? '#d92647' : '#314259');
@@ -567,7 +558,7 @@
       ctx.fillStyle = mg;
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = frozen ? '#d8fbff' : turbo ? '#ffe169' : '#f2f7ff';
+      ctx.strokeStyle = turbo ? '#ffe169' : '#f2f7ff';
       ctx.stroke();
 
       // Center guide rail with animated scrolling chevrons synced to exact belt speed!
@@ -575,11 +566,11 @@
       const railX = bt.cx - sw / 2;
       ctx.save();
       roundRect(ctx, railX, bt.cy - 6.5, sw, 13, 6.5);
-      ctx.fillStyle = frozen ? '#cbf8ff' : turbo ? '#ffd659' : '#e0eaf7';
+      ctx.fillStyle = turbo ? '#ffd659' : '#e0eaf7';
       ctx.fill();
       ctx.clip();
       const shift = (engine.beltOffset * 18) % 28;
-      ctx.strokeStyle = frozen ? 'rgba(12, 114, 158, 0.6)' : turbo ? 'rgba(186, 98, 0, 0.65)' : 'rgba(54, 82, 125, 0.42)';
+      ctx.strokeStyle = turbo ? 'rgba(186, 98, 0, 0.65)' : 'rgba(54, 82, 125, 0.42)';
       ctx.lineWidth = 2.4;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -612,20 +603,8 @@
         ctx.stroke();
       }
 
-      // Live capacity badge + Cryo-Freeze countdown pill OR Turbo pill!
-      if (frozen) {
-        roundRect(ctx, bx + 6, by - 14, 62, 19, 9.5);
-        ctx.fillStyle = '#0ea5d8';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#dffbff';
-        ctx.stroke();
-        ctx.fillStyle = '#fff';
-        ctx.font = '900 10px "Fredoka", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`❄ ${engine.freezeTimer.toFixed(1)}s`, bx + 37, by - 4);
-      } else if (turbo) {
+      // Live capacity badge + Turbo badge when speeding up!
+      if (turbo) {
         roundRect(ctx, bx + 6, by - 14, 58, 19, 9.5);
         ctx.fillStyle = '#ff9811';
         ctx.fill();

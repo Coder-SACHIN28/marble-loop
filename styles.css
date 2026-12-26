@@ -96,12 +96,24 @@ html, body {
 .icon-btn:active { transform: translateY(2px); }
 .icon-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #btnMute[aria-pressed="true"] {
-  background: linear-gradient(180deg, #ff7086 0%, #cc2442 100%);
-  box-shadow: 0 4px 0 #7a1226, inset 0 2px 0 rgba(255, 255, 255, 0.3);
+  background: linear-gradient(180deg, #ff5f78 0%, #c81b3b 100%);
+  box-shadow: 0 4px 0 #700d20, inset 0 2px 0 rgba(255, 255, 255, 0.35);
 }
 #btnMute[aria-pressed="true"] #iconSoundOn,
 #btnMute[aria-pressed="false"] #iconSoundOff {
   display: none !important;
+}
+.audio-toast {
+  position: absolute; top: 64px; right: 14px; z-index: 20;
+  padding: 6px 13px; border-radius: 999px;
+  border: 2px solid #fff;
+  background: linear-gradient(180deg, #27c998 0%, #0e916a 100%);
+  color: #fff; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.02em;
+  box-shadow: 0 6px 16px rgba(8, 22, 58, 0.38);
+  pointer-events: none;
+}
+.audio-toast.muted {
+  background: linear-gradient(180deg, #ff5f78 0%, #c81b3b 100%);
 }
 
 .level-badge {

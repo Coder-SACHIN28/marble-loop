@@ -97,7 +97,7 @@
 | `1` | **Magnet** | `◆ 40` | Pulls matching marbles from the belt and funnel straight into open front trays |
 | `2` | **Shuffle** | `◆ 40` | Reorders waiting trays to surface colors currently riding the belt |
 | `3` | **Surge** | `◆ 40` | Instantly completes one active front tray using matching marbles/crates |
-| `4` | **Freeze** | `◆ 40` | Slows the conveyor belt to **0.35× cryo slow-mo for 6.0s** with an icy timer pill |
+| `4` | **Vacuum** | `◆ 40` | Clears up to **6 clogging belt marbles** straight into matching trays (front or deep!), instantly freeing belt space |
 | `5` | **Hammer** | `◆ 40` | Shatters **all Frosted Ice shells** and reveals **all Mystery crates** (or pops 1 matching crate) |
 
 ---
