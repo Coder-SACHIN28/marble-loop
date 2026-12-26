@@ -95,6 +95,14 @@ html, body {
 .icon-btn:hover { filter: brightness(1.08); }
 .icon-btn:active { transform: translateY(2px); }
 .icon-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#btnMute[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ff7086 0%, #cc2442 100%);
+  box-shadow: 0 4px 0 #7a1226, inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+#btnMute[aria-pressed="true"] #iconSoundOn,
+#btnMute[aria-pressed="false"] #iconSoundOff {
+  display: none !important;
+}
 
 .level-badge {
   min-width: 124px; padding: 7px 20px; text-align: center;

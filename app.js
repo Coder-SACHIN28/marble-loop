@@ -170,8 +170,8 @@
 
     const anyOn = state.sfx || state.music;
     el.btnMute.setAttribute('aria-pressed', String(!anyOn));
-    el.iconSoundOn.hidden = !anyOn;
-    el.iconSoundOff.hidden = anyOn;
+    el.iconSoundOn.toggleAttribute('hidden', !anyOn);
+    el.iconSoundOff.toggleAttribute('hidden', anyOn);
 
     el.toggleSfx.setAttribute('aria-pressed', String(state.sfx));
     el.stateSfx.textContent = state.sfx ? 'ON' : 'OFF';
@@ -479,11 +479,18 @@
     startStage(DEV_UNLOCK_ALL ? (state.activeChapter * Levels.CHAPTER_SIZE + 1) : Math.min(Levels.MAX_LEVELS, state.unlockedLevel));
   });
   el.btnMute.addEventListener('click', () => {
-    audio.unlock();
     const anyOn = state.sfx || state.music;
-    state.sfx = !anyOn; state.music = !anyOn;
-    audio.setSfx(state.sfx); audio.setMusic(state.music);
-    persist(); syncHud();
+    const nextOn = !anyOn;
+    state.sfx = nextOn;
+    state.music = nextOn;
+    audio.setSfx(nextOn);
+    audio.setMusic(nextOn);
+    if (nextOn) {
+      audio.unlock();
+      audio.playClick();
+    }
+    persist();
+    syncHud();
   });
   el.btnSettings.addEventListener('click', () => {
     audio.unlock(); audio.playClick();

@@ -42,6 +42,7 @@
       this.bgmTimer = null;
       this.bgmStep = 0;
       this.buffers = {};
+      this.activeSources = new Set();
       this.loadedStarted = false;
       // Round-robin variation indices mirroring Unity AudioManager
       this.convIdx = 0;
@@ -54,10 +55,11 @@
       if (!this.ctx) {
         this.ctx = new AudioCtx();
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.adMuted ? 0 : 0.78;
+        this.master.gain.value = (this.adMuted || (!this.sfxOn && !this.musicOn)) ? 0 : 0.78;
         this.master.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      this._syncMasterGain();
       const host = root.location?.hostname || '';
       const hasLocalAssets = root.location?.protocol?.startsWith('http') && (/^(localhost|127\.0\.0\.1)$/.test(host) || host.includes('ngrok'));
       if (!this.loadedStarted && hasLocalAssets) {
@@ -88,19 +90,48 @@
       gain.gain.value = vol;
       src.connect(gain);
       gain.connect(this.master);
+      this.activeSources.add(src);
+      src.onended = () => this.activeSources.delete(src);
       src.start(0);
       return true;
     }
 
-    setSfx(on) { this.sfxOn = !!on; }
+    _syncMasterGain() {
+      const muted = this.adMuted || (!this.sfxOn && !this.musicOn);
+      if (muted) {
+        this.stopMusic();
+        for (const s of this.activeSources) {
+          try { s.stop(0); } catch {}
+        }
+        this.activeSources.clear();
+      }
+      if (this.master && this.ctx) {
+        const g = this.master.gain;
+        if (typeof g.cancelScheduledValues === 'function') g.cancelScheduledValues(this.ctx.currentTime);
+        if (typeof g.setValueAtTime === 'function') g.setValueAtTime(muted ? 0 : 0.78, this.ctx.currentTime);
+        else g.value = muted ? 0 : 0.78;
+      }
+    }
+
+    setSfx(on) {
+      this.sfxOn = !!on;
+      if (!this.sfxOn) {
+        for (const s of this.activeSources) {
+          try { s.stop(0); } catch {}
+        }
+        this.activeSources.clear();
+      }
+      this._syncMasterGain();
+    }
     setMusic(on) {
       this.musicOn = !!on;
       if (!this.musicOn) this.stopMusic();
-      else if (this.ctx) this.startMusic();
+      else if (this.ctx && !this.adMuted) this.startMusic();
+      this._syncMasterGain();
     }
     setAdMuted(muted) {
       this.adMuted = !!muted;
-      if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.adMuted ? 0 : 0.78, this.ctx.currentTime, 0.02);
+      this._syncMasterGain();
     }
 
     startMusic() {
