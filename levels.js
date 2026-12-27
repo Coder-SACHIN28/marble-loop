@@ -306,6 +306,34 @@
   function buildVerifiedStage(spec, adaptiveProfile = null, retryCount = 0) {
     const parsed = parseBoard(spec.board);
     const { rows, cols } = parsed;
+
+    // Smooth color curve for handcrafted Stages 10..25 (cap at 7..8 distinct colors like 26..100 for fair 20-slot belt play)
+    if (spec.level >= 10 && spec.level <= 25) {
+      const capColors = spec.level <= 15 ? 7 : 8;
+      const freq = {};
+      const addFreq = (c) => { if (c) freq[c] = (freq[c] || 0) + 1; };
+      for (const row of parsed.grid) {
+        for (const cell of row) {
+          if (!cell) continue;
+          if (cell.kind === 'block') addFreq(cell.color);
+          else if (cell.kind === 'portal') cell.queue.forEach(addFreq);
+        }
+      }
+      const ranked = Object.keys(freq).sort((a, b) => freq[b] - freq[a] || a.localeCompare(b));
+      if (ranked.length > capColors) {
+        const keep = ranked.slice(0, capColors);
+        const remap = {};
+        for (let i = capColors; i < ranked.length; i++) remap[ranked[i]] = keep[(i - capColors) % capColors];
+        for (const row of parsed.grid) {
+          for (const cell of row) {
+            if (!cell) continue;
+            if (cell.kind === 'block' && remap[cell.color]) cell.color = remap[cell.color];
+            else if (cell.kind === 'portal') cell.queue = cell.queue.map((c) => remap[c] || c);
+          }
+        }
+      }
+    }
+
     const adapt = computeAdaptiveProfile(adaptiveProfile);
     // Silent 10+ Retry Mercy System (invisible to player!)
     const mercyActive = retryCount >= 10;

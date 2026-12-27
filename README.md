@@ -118,7 +118,7 @@
 
 - **Mouse / Touch:** Tap any exposed crate to burst 9 marbles into the funnel (max **3 active crates** queued at once).
 - **Stage Map:** Click-and-drag (or swipe) with smooth momentum scrolling, plus quick chapter tabs (`1–20` … `81–100`).
-- **Keyboard Shortcuts:** `1–5` Power-Ups • `R` Restart Stage • `M` Mute / Unmute Audio.
+- **Keyboard Shortcuts:** `1–5` Power-Ups • `P` Pause • `R` Restart Stage • `M` Mute / Unmute Audio.
 - **Direct Stage Jump:** Append `?level=9`, `?level=15`, or `?level=25` to the URL!
 
 ---

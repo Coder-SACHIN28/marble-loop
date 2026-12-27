@@ -473,10 +473,15 @@
       this.comboTimer = 3.2;
       if (this.comboCount >= 2) this.screenShake = Math.max(this.screenShake, Math.min(4, this.comboCount * 0.9));
       const word = COMBO_WORDS[Math.min(COMBO_WORDS.length - 1, Math.max(0, this.comboCount - 1))];
+      const yBase = this.layout.belt.cy;
+      const hasFreshBanner = this.popTexts.some((t) => t.isBanner && t.life < 0.45 && Math.abs(t.y - yBase) < 18);
+      if (!hasFreshBanner) {
+        this.popTexts = this.popTexts.filter((t) => !t.isCombo || Math.abs(t.y - yBase) > 18 || t.life > 0.22);
+      }
       this.popTexts.push({
         text: word,
         x: STAGE_W / 2,
-        y: this.layout.belt.cy, // sits cleanly inside the conveyor's empty middle corridor — never hides crates or marbles!
+        y: hasFreshBanner ? yBase - 34 : yBase,
         isCombo: true,
         life: 0,
         maxLife: 0.95,
@@ -575,6 +580,7 @@
       const counts = {};
       for (const b of this.beltSlots) if (b) counts[b.color] = (counts[b.color] || 0) + 1;
       for (const fb of this.funnelBalls) counts[fb.color] = (counts[fb.color] || 0) + 1;
+      for (const pt of this.popTimers) counts[pt.color] = (counts[pt.color] || 0) + 1;
 
       let changed = 0;
       for (let c = 0; c < NUM_COLUMNS; c++) {
@@ -871,7 +877,7 @@
       const y = this.layout.belt.cy;
       // Clear overlapping center combo/banner text so two words never stack unreadably!
       this.popTexts = this.popTexts.filter((t) => Math.abs(t.y - y) > 18 || t.life > 0.25);
-      this.popTexts.push({ text, x: STAGE_W / 2, y, isCombo: true, life: 0, maxLife, color, size });
+      this.popTexts.push({ text, x: STAGE_W / 2, y, isCombo: true, isBanner: true, life: 0, maxLife, color, size });
     }
 
     revive() {
@@ -1265,11 +1271,11 @@
       for (let sub = 0; sub < SUBSTEPS; sub++) {
         for (const ball of this.funnelBalls) {
           ball.vy += 880 * subDt;
-          ball.vx *= Math.pow(0.994, 1 / SUBSTEPS);
+          ball.vx *= Math.pow(0.697, subDt);
           ball.x += ball.vx * subDt;
           ball.y += ball.vy * subDt;
           ball.angle = (ball.angle || 0) + (ball.angularVel || 0) * subDt;
-          ball.angularVel = (ball.angularVel || 0) * Math.pow(0.97, 1 / SUBSTEPS);
+          ball.angularVel = (ball.angularVel || 0) * Math.pow(0.16, subDt);
 
           // Vertical outer side walls
           if (ball.x - ball.r < leftWall) {

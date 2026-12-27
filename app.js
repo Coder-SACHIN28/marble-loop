@@ -188,11 +188,20 @@
   function getTotalStars() {
     return Object.values(state.stars).reduce((s, v) => s + (Number(v) || 0), 0);
   }
+  const THEME_COLORS = {
+    royal: '#193a75',
+    candy: '#8a195c',
+    ocean: '#0a586e',
+    neon: '#1d1666',
+    gold: '#5e3f07'
+  };
   function applyTheme(id) {
     const valid = THEME_DEFS.some((t) => t.id === id) ? id : 'royal';
     state.theme = valid;
     if (el.gameStage) el.gameStage.setAttribute('data-theme', valid);
     document.body.setAttribute('data-theme', valid);
+    const metaTheme = document.getElementById('metaThemeColor');
+    if (metaTheme) metaTheme.setAttribute('content', THEME_COLORS[valid] || THEME_COLORS.royal);
     renderer.themeId = valid;
   }
   function showRewardModal(icon, title, msg, pill) {
@@ -762,6 +771,7 @@
       el.winReward.textContent = `+${reward} ◆ Tokens`;
       el.btnNextLevel.textContent = 'Back to Map';
     } else {
+      const prevStarsTotal = getTotalStars();
       const prev = state.stars[lvl] || 0;
       const isFirstClear = prev === 0;
       if (isFirstClear) {
@@ -772,6 +782,8 @@
         reward = 20; // Fair modest replay bonus (no infinite Stage 1 +80 farming!)
       }
       state.stars[lvl] = Math.max(prev, earned);
+      const newStarsTotal = getTotalStars();
+      const newlyUnlockedTheme = THEME_DEFS.find((t) => t.reqStars > 0 && prevStarsTotal < t.reqStars && newStarsTotal >= t.reqStars);
       if (lvl >= state.unlockedLevel && lvl < Levels.MAX_LEVELS) state.unlockedLevel = lvl + 1;
       const prevBest = state.bestTimes[lvl];
       if (!prevBest || clearSec < prevBest) {
@@ -799,8 +811,10 @@
       if (isFirstClear && lvl % 5 === 0) sdk.happytime();
 
       el.winStars.innerHTML = renderStarsHtml(earned);
-      el.winPb.hidden = !isPb;
-      el.winPb.textContent = '⚡ New Personal Best!';
+      el.winPb.hidden = !(isPb || newlyUnlockedTheme);
+      el.winPb.textContent = newlyUnlockedTheme
+        ? `🎨 Theme Unlocked: ${newlyUnlockedTheme.name}!`
+        : '⚡ New Personal Best!';
       el.winStarHint.textContent = isFirstClear || earned > prev ? hint : `Replay bonus (+${reward} ◆) — beat your record!`;
       el.winRecords.textContent = `Time: ${clearSec.toFixed(1)}s${state.bestTimes[lvl] ? ` (Best: ${state.bestTimes[lvl].toFixed(1)}s)` : ''} • Combo: ${maxCombo || 0}`;
       if (lvl >= Levels.MAX_LEVELS) {
@@ -1103,6 +1117,7 @@
     else if (e.key === '3') tryBooster('wand');
     else if (e.key === '4') tryBooster('vacuum');
     else if (e.key === '5') tryBooster('hammer');
+    else if (e.key.toLowerCase() === 'p') el.btnSettings.click();
     else if (e.key.toLowerCase() === 'r') {
       if (!engine.isDaily && engine.status === 'playing' && engine.taps >= 3) {
         state.levelRetries[engine.levelNum] = (state.levelRetries[engine.levelNum] || 0) + 1;
